@@ -250,89 +250,137 @@
 </div>
 <div class="sheet" id="model-sheet">
   <div class="sheet-hd">
-    <span>车辆设置</span>
+    <span class="sheet-back" id="set-back">&lsaquo; 返回</span>
+    <span id="set-title">设置</span>
     <span class="sheet-x" id="model-x">关闭</span>
   </div>
-  <div class="sheet-bd">
-    <div class="donate">
-      <div class="donate-hd">捐赠二维码</div>
-      <div class="donate-row">
-        <div class="donate-item">
-          <img class="donate-qr" src="img/donate-wechat.jpg" alt="微信">
-          <span class="donate-tag wx">微信</span>
-        </div>
-        <div class="donate-item">
-          <img class="donate-qr" src="img/donate-alipay.jpg" alt="支付宝">
-          <span class="donate-tag ali">支付宝</span>
-        </div>
+  <div class="sheet-bd" id="set-bd">
+
+    <!-- ===== 一级：分类 ===== -->
+    <div class="set-nav" id="set-nav">
+      <div class="set-row nav" data-panel="look">
+        <div class="set-txt"><b>外观与首页</b><span>背景图片、卡片质感、字体、强调色；首页显示哪些卡片</span></div>
+        <span class="chev">&rsaquo;</span>
       </div>
-      <div class="donate-txt">捐不捐赠，功能完全一样。<br>所有功能对所有人开放，没有任何东西锁在捐赠后面。<br>如果你愿意请我喝杯咖啡，我会很感谢你。<br>一毛两毛也是爱。</div>
+      <div class="set-row nav" data-panel="car">
+        <div class="set-txt"><b>车辆设置</b><span>控车码、数据来源、油箱容量、刷新频率、车型与车漆</span></div>
+        <span class="chev">&rsaquo;</span>
+      </div>
+      <div class="set-row nav" data-panel="op">
+        <div class="set-txt"><b>操作与反馈</b><span>下发指令前要不要二次确认</span></div>
+        <span class="chev">&rsaquo;</span>
+      </div>
+      <div class="set-row nav" data-panel="about">
+        <div class="set-txt"><b>关于与支持</b><span>版本号、作者抖音、捐赠二维码</span></div>
+        <span class="chev">&rsaquo;</span>
+      </div>
+      <div class="set-foot">岁岁长安 · <span id="about-ver">--</span></div>
     </div>
-    <div class="set-list">
-      <div class="set-row" data-act="dyhome">
-        <div class="set-txt"><b>作者抖音主页</b><span>点击去关注</span></div>
-        <span class="go">去关注</span>
-      </div>
-      <div class="set-row" data-act="theme">
-        <div class="set-txt"><b>外观</b><span>背景图片、卡片质感、字体和强调色</span></div>
-        <span class="go">调整</span>
-      </div>
-      <div class="set-row" id="row-pin">
-        <div class="set-txt"><b>控车码</b><span id="pin-state">未设置，部分车型下发指令需要</span></div>
-        <span class="go">设置</span>
-      </div>
-      <div class="set-row col" id="row-ds">
-        <div class="set-txt"><b>数据来源</b><span id="ds-sub">油量、续航用服务器返回的值</span></div>
-        <div class="chip-row">
-          <div class="chip" data-ds="server">服务器</div>
-          <div class="chip" data-ds="local">本地计算</div>
-          <div class="chip" data-ds="liter">车端升数</div>
+
+    <!-- ===== 二级：外观与首页 ===== -->
+    <div class="set-panel" data-panel="look">
+      <div class="set-list">
+        <div class="set-row" data-act="theme">
+          <div class="set-txt"><b>外观</b><span>背景图片、卡片质感、字体和强调色</span></div>
+          <span class="go">调整</span>
         </div>
       </div>
-      <div class="set-row" id="row-check">
-        <div class="set-txt"><b>数据校验</b><span id="check-sub">拿车上的读数比一比，自动挑对的数据来源</span></div>
-        <span class="go" id="check-btn">校准</span>
-      </div>
-      <div class="set-row" id="row-tank">
-        <div class="set-txt"><b>油箱容量</b><span id="tank-sub">50 L · 换车型请按实际改</span></div>
-        <span class="go" id="tank-btn">修改</span>
-      </div>
-      <div class="set-row col" id="row-refresh">
-        <div class="set-txt"><b>车况刷新频率</b><span id="refresh-sub">5 分钟 · 刷新会唤醒车机，越勤越费电瓶</span></div>
-        <div class="chip-row">
-          <div class="chip" data-rs="60">1 分钟</div>
-          <div class="chip" data-rs="300">5 分钟</div>
-          <div class="chip" data-rs="600">10 分钟</div>
-          <div class="chip" data-rs="0">不自动</div>
+      <div class="set-hd">首页显示</div>
+      <div class="set-list">
+        <div class="set-row" data-k="show.pano">
+          <div class="set-txt"><b>360 全景</b><span>首页显示「360 全景」拍照入口</span></div>
+          <div class="switch" id="sw-pano"><i></i></div>
         </div>
-      </div>
-      <div class="set-row" data-k="confirm">
-        <div class="set-txt"><b>操作二次确认</b><span>点快捷指令、开关空调前先问一句「确定执行吗」</span></div>
-        <div class="switch" id="sw-confirm"><i></i></div>
-      </div>
-      <div class="set-row" data-k="show.pano">
-        <div class="set-txt"><b>360 全景</b><span>首页显示「360 全景」拍照入口</span></div>
-        <div class="switch" id="sw-pano"><i></i></div>
-      </div>
-      <div class="set-row" data-k="show.trip">
-        <div class="set-txt"><b>车辆轨迹</b><span>首页显示「我的轨迹」卡片</span></div>
-        <div class="switch" id="sw-trip"><i></i></div>
-      </div>
-      <div class="set-row" data-k="show.log">
-        <div class="set-txt"><b>操作记录</b><span>首页显示「操作记录」卡片</span></div>
-        <div class="switch" id="sw-log"><i></i></div>
-      </div>
-      <div class="set-row" data-k="show.loc">
-        <div class="set-txt"><b>车辆位置</b><span>首页显示「车辆位置」卡片</span></div>
-        <div class="switch" id="sw-loc"><i></i></div>
+        <div class="set-row" data-k="show.trip">
+          <div class="set-txt"><b>车辆轨迹</b><span>首页显示「我的轨迹」卡片</span></div>
+          <div class="switch" id="sw-trip"><i></i></div>
+        </div>
+        <div class="set-row" data-k="show.log">
+          <div class="set-txt"><b>操作记录</b><span>首页显示「操作记录」卡片</span></div>
+          <div class="switch" id="sw-log"><i></i></div>
+        </div>
+        <div class="set-row" data-k="show.loc">
+          <div class="set-txt"><b>车辆位置</b><span>首页显示「车辆位置」卡片</span></div>
+          <div class="switch" id="sw-loc"><i></i></div>
+        </div>
       </div>
     </div>
-    <div class="set-hd">车辆模型</div>
-    <div class="model-note" id="model-note">--</div>
-    <div class="paint-hd">车漆</div>
-    <div class="paint-row" id="paint-row"></div>
-    <div class="model-grid" id="model-grid"></div>
-    <div class="loc-note" id="model-foot">--</div>
+
+    <!-- ===== 二级：车辆设置 ===== -->
+    <div class="set-panel" data-panel="car">
+      <div class="set-list">
+        <div class="set-row" id="row-pin">
+          <div class="set-txt"><b>控车码</b><span id="pin-state">未设置，部分车型下发指令需要</span></div>
+          <span class="go">设置</span>
+        </div>
+        <div class="set-row col" id="row-ds">
+          <div class="set-txt"><b>数据来源</b><span id="ds-sub">油量、续航用服务器返回的值</span></div>
+          <div class="chip-row">
+            <div class="chip" data-ds="server">服务器</div>
+            <div class="chip" data-ds="local">本地计算</div>
+            <div class="chip" data-ds="liter">车端升数</div>
+          </div>
+        </div>
+        <div class="set-row" id="row-check">
+          <div class="set-txt"><b>数据校验</b><span id="check-sub">拿车上的读数比一比，自动挑对的数据来源</span></div>
+          <span class="go" id="check-btn">校准</span>
+        </div>
+        <div class="set-row" id="row-tank">
+          <div class="set-txt"><b>油箱容量</b><span id="tank-sub">50 L · 换车型请按实际改</span></div>
+          <span class="go" id="tank-btn">修改</span>
+        </div>
+        <div class="set-row col" id="row-refresh">
+          <div class="set-txt"><b>车况刷新频率</b><span id="refresh-sub">5 分钟 · 刷新会唤醒车机，越勤越费电瓶</span></div>
+          <div class="chip-row">
+            <div class="chip" data-rs="60">1 分钟</div>
+            <div class="chip" data-rs="300">5 分钟</div>
+            <div class="chip" data-rs="600">10 分钟</div>
+            <div class="chip" data-rs="0">不自动</div>
+          </div>
+        </div>
+      </div>
+      <div class="set-hd">车辆模型</div>
+      <div class="model-note" id="model-note">--</div>
+      <div class="paint-hd">车漆</div>
+      <div class="paint-row" id="paint-row"></div>
+      <div class="model-grid" id="model-grid"></div>
+      <div class="loc-note" id="model-foot">--</div>
+    </div>
+
+    <!-- ===== 二级：操作与反馈 ===== -->
+    <div class="set-panel" data-panel="op">
+      <div class="set-list">
+        <div class="set-row" data-k="confirm">
+          <div class="set-txt"><b>操作二次确认</b><span>点快捷指令、开关空调前先问一句「确定执行吗」</span></div>
+          <div class="switch" id="sw-confirm"><i></i></div>
+        </div>
+      </div>
+      <div class="loc-note">通知监听、后台常驻、语音控制这些安卓专有的开关，iOS 系统不允许，所以这里没有。</div>
+    </div>
+
+    <!-- ===== 二级：关于与支持 ===== -->
+    <div class="set-panel" data-panel="about">
+      <div class="set-list">
+        <div class="set-row" data-act="dyhome">
+          <div class="set-txt"><b>作者抖音主页</b><span>点击去关注</span></div>
+          <span class="go">去关注</span>
+        </div>
+      </div>
+      <div class="set-hd">支持作者</div>
+      <div class="donate">
+        <div class="donate-row">
+          <div class="donate-item">
+            <img class="donate-qr" src="img/donate-wechat.jpg" alt="微信">
+            <span class="donate-tag wx">微信</span>
+          </div>
+          <div class="donate-item">
+            <img class="donate-qr" src="img/donate-alipay.jpg" alt="支付宝">
+            <span class="donate-tag ali">支付宝</span>
+          </div>
+        </div>
+        <div class="donate-txt">捐不捐赠，功能完全一样。<br>所有功能对所有人开放，没有任何东西锁在捐赠后面。<br>如果你愿意请我喝杯咖啡，我会很感谢你。<br>一毛两毛也是爱。</div>
+      </div>
+    </div>
   </div>
 </div>
 <div class="lightbox" id="lightbox"><img id="lightbox-img" alt=""></div>

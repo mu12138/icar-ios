@@ -3,10 +3,10 @@ import Foundation
 /// 构建时由 scripts/gen-web-hashes.py 生成。启动时拿它和包里的网页文件比对。
 enum WebHashes {
     static let map: [String: String] = [
-        "index.html": "db2635e7bf5bcf7eeec0f2ec15a70383a3a925b4382f685c5d3c2190f5c0687c",
-        "js/app.js": "c0f85d99689fb6a0ce94f9dee7ceed964f53051cce2eeef3ebfa2da94e597811",
+        "index.html": "266b56e26ee62dc09e8ad1abfe2fe0b683c6fc9acc3f694577cbeb403bd021cf",
+        "js/app.js": "13afdc090eb63901e431461313a187d03aadd4a0409b0b8c77e48405a2e07352",
         "js/viewer3d.js": "752c7b70fb4a14b180e44e31868f8a3a7123be3c411fc6e4e75b9f73d48922c8",
         "js/overlay.js": "19c3bf575bae8adbcb9862c63e24eec089163f6a85178880a739d4d3bded951f",
-        "css/app.css": "aeec8140b5d9de03e318e014c6e49a16599a9a35778a71521aa00cb2b33c6f5c",
+        "css/app.css": "86afe9bc6e7bc4c61a724b92a040e2f595e91c1e3e5976647b5f761f119cd7aa",
     ]
 }

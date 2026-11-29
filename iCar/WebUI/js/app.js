@@ -309,9 +309,51 @@ function toggleSetting(row) {
   if (next && k === 'show.loc') loadLocation();
 }
 
+// ---------------- 设置：一级分类 / 二级分类页 ----------------
+const SET_TITLES = { look: '外观与首页', car: '车辆设置', op: '操作与反馈', about: '关于与支持' };
+
+/** 回到分类列表（一级） */
+function showSetNav() {
+  const nav = $('set-nav');
+  if (nav) nav.classList.remove('hide');
+  document.querySelectorAll('.set-panel').forEach(p => p.classList.remove('on'));
+  const t = $('set-title'); if (t) { t.textContent = '设置'; t.classList.remove('sub'); }
+  const b = $('set-back'); if (b) b.classList.remove('on');
+  const bd = $('set-bd'); if (bd) bd.scrollTop = 0;
+}
+
+/** 进入某个分类（二级）；分类里的行再点进各自的弹层（三级） */
+function openSetPanel(k) {
+  const p = document.querySelector('.set-panel[data-panel="' + k + '"]');
+  if (!p) return;
+  const nav = $('set-nav'); if (nav) nav.classList.add('hide');
+  document.querySelectorAll('.set-panel').forEach(x => x.classList.toggle('on', x === p));
+  const t = $('set-title'); if (t) { t.textContent = SET_TITLES[k] || '设置'; t.classList.add('sub'); }
+  const b = $('set-back'); if (b) b.classList.add('on');
+  const bd = $('set-bd'); if (bd) bd.scrollTop = 0;
+}
+
+/**
+ * 有弹层打开时给 body 挂 sheet-open，锁住主页滚动。
+ * iOS 上弹层是 fixed 的，不锁的话在弹层里滑动会把主页带着滚（或被主页抢走手势）。
+ */
+function watchSheetScroll() {
+  const apply = () => {
+    document.body.classList.toggle('sheet-open', !!document.querySelector('.sheet.show'));
+  };
+  apply();
+  try {
+    const mo = new MutationObserver(apply);
+    document.querySelectorAll('.sheet').forEach(el => mo.observe(el, { attributes: true, attributeFilter: ['class'] }));
+  } catch (e) { /* 老 WebView 没有 MutationObserver 就只锁初始态 */ }
+  // 兜底：点关闭/遮罩后 class 变了也能解锁
+  document.addEventListener('click', () => setTimeout(apply, 0), true);
+}
+
 function bindSettings() {
   document.querySelectorAll('.set-row').forEach(row => {
     row.addEventListener('click', () => {
+      if (row.dataset.panel) { openSetPanel(row.dataset.panel); return; }
       const act = row.dataset.act;
       if (act === 'dyhome') {
         try { Native.openUrl('https://v.douyin.com/V-ceQdCsRA4/'); }
@@ -327,6 +369,8 @@ function bindSettings() {
     });
   });
 
+  const back = $('set-back');
+  if (back) back.addEventListener('click', showSetNav);
 }
 
 // ---- 二次确认 ----
@@ -2466,6 +2510,7 @@ function bindApp() {
   });
   $('btn-more').addEventListener('click', () => {
     renderModelSheet();
+    showSetNav();                                  // 每次打开都从分类列表开始
     $('model-sheet').classList.add('show');
   });
   $('model-x').addEventListener('click', () => $('model-sheet').classList.remove('show'));
@@ -2875,6 +2920,7 @@ applyTheme();
   bindCheck();
   bindRefresh();
   bindSettings();
+  watchSheetScroll();
   bindTheme();
   bindConfirm();
   paintSwitches();
@@ -2885,6 +2931,8 @@ applyTheme();
   bindLog();
   bindLoc();
   bindGate();
+  const av = $('about-ver');
+  if (av) { try { av.textContent = 'v' + (Native.version() || '--'); } catch (e) { av.textContent = '--'; } }
   let ok = false;
   try { ok = hasNative && Native.accepted(); } catch (e) { ok = false; }
   if (!ok) $('gate').classList.add('show');
