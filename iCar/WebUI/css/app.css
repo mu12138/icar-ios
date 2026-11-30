@@ -566,7 +566,10 @@ body.sheet-open { overflow: hidden; }
   height: 30px; padding: 0 16px; border: 0; border-radius: 100px; font-family: inherit; font-size: 12px;
   font-weight: 700; color: var(--txt); background: linear-gradient(135deg, var(--accent), var(--accent-2));
 }
+.ac-btns { display: flex; gap: 8px; flex: none; }
 .ac-power.off { background: rgba(var(--card-rgb), .1); color: var(--txt-2); }
+/* 两个按钮时：当前状态那个高亮，另一个灰着 */
+.ac-power.idle { background: rgba(var(--card-rgb), .1); color: var(--txt-2); }
 .ac-power.wait {
   background: rgba(255, 176, 74, .16); color: #ffc061;
   box-shadow: inset 0 0 0 1px rgba(255, 176, 74, .45);

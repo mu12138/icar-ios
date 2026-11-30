@@ -254,6 +254,13 @@ final class NativeBridge: NSObject {
         case "photos":
             await reply(cb) {
                 let raw = try await ChangAnAPI.panoramaRaw()
+                // 照片不显示时先看这行：条数、第一张的字段名和图片地址前缀
+                let sample = raw.first.map { p in
+                    "keys=" + p.keys.sorted().joined(separator: ",")
+                    + " thumb=" + String(describing: p["thumbnail"] ?? "")
+                    + " url=" + String(describing: p["url"] ?? "")
+                } ?? "(空)"
+                DebugLog.log("照片列表 \(raw.count) 条；\(sample.prefix(400))")
                 return Self.json(self.groupPhotos(raw))
             }
         case "deletePhoto":

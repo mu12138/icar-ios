@@ -129,6 +129,14 @@ final class CarWebServer {
             return
         }
 
+        // 照片代理：长安的照片 CDN 在 WKWebView 里直接加载会被 ATS / 防盗链拦掉，
+        // 页面统一走 __img?u=<百分号编码的原始地址>，由 App 这边带 UA 去取再吐回来。
+        if rel.hasPrefix("__img") {
+            let q = rawPath.split(separator: "?", maxSplits: 1).dropFirst().first.map(String.init) ?? ""
+            proxyImage(conn, query: q)
+            return
+        }
+
         // 先找网页界面目录，再退回车模目录（3D/*.glb 在 CarWeb 里）
         var file: URL?
         for dir in [uiDir, rootDir].compactMap({ $0 }) {
@@ -143,6 +151,60 @@ final class CarWebServer {
     }
 
     // MARK: - 发送
+
+    // MARK: - 照片代理
+
+    /// 照片缓存：同一张图滚来滚去不重复下载（NSCache 自动按内存压力清理）
+    private let imgCache = NSCache<NSString, NSData>()
+
+    private func proxyImage(_ conn: NWConnection, query: String) {
+        var raw = ""
+        for kv in query.split(separator: "&") {
+            let kv2 = kv.split(separator: "=", maxSplits: 1)
+            if kv2.count == 2 && kv2[0] == "u" {
+                raw = String(kv2[1]).removingPercentEncoding ?? String(kv2[1])
+            }
+        }
+        guard !raw.isEmpty, let url = URL(string: raw),
+              let scheme = url.scheme?.lowercased(), scheme == "http" || scheme == "https" else {
+            sendText(conn, status: "400 Bad Request", text: "bad url")
+            return
+        }
+        if let hit = imgCache.object(forKey: raw as NSString) {
+            send(conn, status: "200 OK", mime: Self.mimeForPath(url.path), body: hit as Data)
+            return
+        }
+        var req = URLRequest(url: url)
+        req.timeoutInterval = 20
+        req.setValue("Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 "
+                     + "(KHTML, like Gecko) Mobile/15E148", forHTTPHeaderField: "User-Agent")
+        req.setValue("*/*", forHTTPHeaderField: "Accept")
+        let box = conn
+        URLSession.shared.dataTask(with: req) { [weak self] data, resp, err in
+            guard let self = self else { return }
+            guard let data = data, !data.isEmpty,
+                  let http = resp as? HTTPURLResponse, http.statusCode < 400 else {
+                let why = err?.localizedDescription ?? ("HTTP " + String((resp as? HTTPURLResponse)?.statusCode ?? -1))
+                DebugLog.log("照片代理失败 \(url.host ?? "")：\(why)")
+                self.sendText(box, status: "502 Bad Gateway", text: "fetch fail")
+                return
+            }
+            self.imgCache.setObject(data as NSData, forKey: raw as NSString)
+            let mime = http.mimeType ?? Self.mimeForPath(url.path)
+            self.send(box, status: "200 OK", mime: mime, body: data)
+        }.resume()
+    }
+
+    static func mimeForPath(_ path: String) -> String {
+        let ext = (path as NSString).pathExtension.lowercased()
+        switch ext {
+        case "png": return "image/png"
+        case "jpg", "jpeg": return "image/jpeg"
+        case "webp": return "image/webp"
+        case "gif": return "image/gif"
+        default: return "image/jpeg"
+        }
+    }
 
     private func sendText(_ conn: NWConnection, status: String, text: String) {
         send(conn, status: status, mime: "text/plain; charset=utf-8", body: Data(text.utf8))

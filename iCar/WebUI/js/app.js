@@ -1769,10 +1769,22 @@ function panoHide(id) {
   if (arr.indexOf(id) < 0) arr.push(id);
   store.set('icar.panoHidden', JSON.stringify(arr));
 }
+/**
+ * 照片地址走本机 HTTP 服务的 __img 代理：
+ * 长安的照片 CDN 在 WKWebView 里直连会被 ATS/防盗链拦掉（表现为格子一片空白），
+ * 交给 App 的 URLSession 去取再吐回来就正常了。
+ */
+function imgSrc(u) {
+  if (!u) return '';
+  if (/^https?:/i.test(u)) return '__img?u=' + encodeURIComponent(u);
+  return u;
+}
+
 function cellHtml(it) {
-  return `<div class="pano-cell" data-url="${it.url}" data-id="${it.id || ''}"
+  return `<div class="pano-cell" data-url="${imgSrc(it.url)}" data-id="${it.id || ''}"
       data-name="${it.name || ''}" data-task="${it.taskId || ''}">
-    <img src="${it.thumb}" loading="lazy" alt="">
+    <img src="${imgSrc(it.thumb)}" loading="lazy" alt=""
+         onerror="this.classList.add('img-fail');this.alt='加载失败'">
     <span>${DIR[it.dir] || ''}</span>
   </div>`;
 }
@@ -2010,20 +2022,21 @@ function paintAc() {
   $('ac-temp').textContent = (v === null || v === undefined || v === '' || isNaN(v)) ? '--' : v;
 
   const st = $('ac-state');
-  const p = $('ac-power');
+  const on = $('ac-on'), off = $('ac-off');
 
   if (acState.pending !== null) {
     st.textContent = '等待回执…';
     st.className = 'wait';
-    p.textContent = acState.pending ? '启动中…' : '关闭中…';
-    p.className = 'ac-power wait';
+    if (on) { on.className = 'ac-power wait'; on.textContent = acState.pending ? '启动中…' : '开启'; }
+    if (off) { off.className = 'ac-power wait'; off.textContent = acState.pending ? '关闭' : '关闭中…'; }
     return;
   }
 
   st.textContent = acState.on ? '运行中' : '已关闭';
   st.className = acState.on ? 'on' : '';
-  p.textContent = acState.on ? '关闭' : '开启';
-  p.className = 'ac-power' + (acState.on ? '' : ' off');
+  // 当前状态那个按钮亮着，另一个灰掉（点灰的也能执行，只是提示当前不是这个状态）
+  if (on) { on.textContent = '开启'; on.className = 'ac-power' + (acState.on ? '' : ' idle'); }
+  if (off) { off.textContent = '关闭'; off.className = 'ac-power' + (acState.on ? ' idle' : ''); }
 }
 
 // auth=true 表示是授权/登录态的问题，直接给「重新登录」的指引
@@ -2093,17 +2106,18 @@ async function waitAcRecord(kind, t0, timeout) {
   }
 }
 
-async function toggleAc() {
+async function setAc(expectOn) {
   if (acState.pending !== null) return;
+  if (acState.on === expectOn) { toast(expectOn ? '空调已经是开启状态' : '空调已经是关闭状态'); return; }
 
-  const expectOn = !acState.on;
   const kind = expectOn ? 'openair' : 'closeair';
   if (needConfirm()) {
     const ok = await askConfirm(expectOn ? '开启空调？' : '关闭空调？');
     if (!ok) return;
   }
-  const p = $('ac-power');
-  p.disabled = true;
+  const pOn = $('ac-on'), pOff = $('ac-off');
+  if (pOn) pOn.disabled = true;
+  if (pOff) pOff.disabled = true;
   acState.pending = expectOn;
   paintAc();
   setAcHint('');
@@ -2149,12 +2163,15 @@ async function toggleAc() {
     setAcHint(auth ? '' : '空调操作失败：' + msg, auth);
     toast(auth ? '开放平台授权失效，请重新登录' : '空调操作失败', 'err');
   } finally {
-    p.disabled = false;
+    if (pOn) pOn.disabled = false;
+    if (pOff) pOff.disabled = false;
   }
 }
 
 function bindAc() {
-  $('ac-power').addEventListener('click', toggleAc);
+  const on = $('ac-on'), off = $('ac-off');
+  if (on) on.addEventListener('click', () => setAc(true));
+  if (off) off.addEventListener('click', () => setAc(false));
   $('ac-hint').addEventListener('click', showAcDiag);
   $('diag-x').addEventListener('click', () => $('diag-sheet').classList.remove('show'));
   paintAc();
