@@ -185,7 +185,7 @@ final class CarWebServer {
             guard let data = data, !data.isEmpty,
                   let http = resp as? HTTPURLResponse, http.statusCode < 400 else {
                 let why = err?.localizedDescription ?? ("HTTP " + String((resp as? HTTPURLResponse)?.statusCode ?? -1))
-                DebugLog.log("照片代理失败 \(url.host ?? "")：\(why)")
+                DebugLog.shared.add("照片代理失败 \(url.host ?? "")：\(why)")
                 self.sendText(box, status: "502 Bad Gateway", text: "fetch fail")
                 return
             }

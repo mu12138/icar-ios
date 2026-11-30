@@ -260,7 +260,7 @@ final class NativeBridge: NSObject {
                     + " thumb=" + String(describing: p["thumbnail"] ?? "")
                     + " url=" + String(describing: p["url"] ?? "")
                 } ?? "(空)"
-                DebugLog.log("照片列表 \(raw.count) 条；\(sample.prefix(400))")
+                DebugLog.shared.add("照片列表 \(raw.count) 条；\(sample.prefix(400))")
                 return Self.json(self.groupPhotos(raw))
             }
         case "deletePhoto":
