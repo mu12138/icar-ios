@@ -41,8 +41,8 @@ targets:
         CFBundleDevelopmentRegion: zh_CN
         # 版本号：和下面的 MARKETING_VERSION / CURRENT_PROJECT_VERSION 保持一致
         # （release-ios.sh 会一起改，别只改一处）
-        CFBundleShortVersionString: "1.3"
-        CFBundleVersion: "26"
+        CFBundleShortVersionString: "1.4"
+        CFBundleVersion: "27"
         UILaunchScreen: {}
         UIUserInterfaceStyle: Dark
         UISupportedInterfaceOrientations:
@@ -72,8 +72,8 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: cn.icar.native
         PRODUCT_NAME: iCar
-        MARKETING_VERSION: "1.3"
-        CURRENT_PROJECT_VERSION: "26"
+        MARKETING_VERSION: "1.4"
+        CURRENT_PROJECT_VERSION: "27"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         TARGETED_DEVICE_FAMILY: "1"
         CODE_SIGN_STYLE: Manual

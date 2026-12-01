@@ -174,25 +174,37 @@ final class CarWebServer {
             send(conn, status: "200 OK", mime: Self.mimeForPath(url.path), body: hit as Data)
             return
         }
-        var req = URLRequest(url: url)
-        req.timeoutInterval = 20
-        req.setValue("Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 "
-                     + "(KHTML, like Gecko) Mobile/15E148", forHTTPHeaderField: "User-Agent")
-        req.setValue("*/*", forHTTPHeaderField: "Accept")
         let box = conn
-        URLSession.shared.dataTask(with: req) { [weak self] data, resp, err in
-            guard let self = self else { return }
-            guard let data = data, !data.isEmpty,
-                  let http = resp as? HTTPURLResponse, http.statusCode < 400 else {
-                let why = err?.localizedDescription ?? ("HTTP " + String((resp as? HTTPURLResponse)?.statusCode ?? -1))
-                DebugLog.shared.add("照片代理失败 \(url.host ?? "")：\(why)")
+        func fire(_ withReferer: Bool) {
+            var req = URLRequest(url: url)
+            req.timeoutInterval = 20
+            req.setValue("Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 "
+                         + "(KHTML, like Gecko) Mobile/15E148", forHTTPHeaderField: "User-Agent")
+            req.setValue("image/avif,image/webp,image/apng,image/*,*/*;q=0.8", forHTTPHeaderField: "Accept")
+            req.setValue("identity", forHTTPHeaderField: "Accept-Encoding")
+            if withReferer { req.setValue("https://m.iov.changan.com.cn/", forHTTPHeaderField: "Referer") }
+            URLSession.shared.dataTask(with: req) { [weak self] data, resp, err in
+                guard let self = self else { return }
+                let code = (resp as? HTTPURLResponse)?.statusCode ?? -1
+                if let data = data, !data.isEmpty, code < 400 {
+                    self.imgCache.setObject(data as NSData, forKey: raw as NSString)
+                    let mime = (resp as? HTTPURLResponse)?.mimeType ?? Self.mimeForPath(url.path)
+                    self.send(box, status: "200 OK", mime: mime, body: data)
+                    return
+                }
+                // 带 Referer 被拒（403/401）就退回不带 Referer 再试一次
+                if withReferer && (code == 401 || code == 403 || code == 404) {
+                    DebugLog.shared.add("照片代理 \(url.host ?? "") HTTP \(code)，去掉 Referer 重试")
+                    fire(false)
+                    return
+                }
+                let why = err?.localizedDescription ?? ("HTTP " + String(code))
+                let size = data?.count ?? 0
+                DebugLog.shared.add("照片代理失败 \(url.host ?? "")：\(why) (size=\(size))")
                 self.sendText(box, status: "502 Bad Gateway", text: "fetch fail")
-                return
-            }
-            self.imgCache.setObject(data as NSData, forKey: raw as NSString)
-            let mime = http.mimeType ?? Self.mimeForPath(url.path)
-            self.send(box, status: "200 OK", mime: mime, body: data)
-        }.resume()
+            }.resume()
+        }
+        fire(true)
     }
 
     static func mimeForPath(_ path: String) -> String {

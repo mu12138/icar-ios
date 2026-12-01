@@ -1075,3 +1075,12 @@ body.booting #login { display: none !important; }
 .set-row.nav { padding: 15px; }
 .set-row.nav .chev { flex: none; font-size: 17px; color: var(--txt-3); line-height: 1; }
 .set-foot { text-align: center; font-size: 11px; color: var(--txt-3); margin: 18px 0 6px; letter-spacing: .02em; }
+
+/* 照片加载失败：格子上压一行小字，写明是哪个域名加载不出来 */
+.pano-cell .img-tip {
+  position: absolute; left: 6px; right: 6px; bottom: 6px; z-index: 3;
+  font-size: 10px; line-height: 1.3; color: #ff9d9d;
+  background: rgba(0, 0, 0, .55); border-radius: 6px; padding: 3px 5px;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.pano-cell img.img-fail { opacity: .25; }

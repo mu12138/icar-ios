@@ -1774,17 +1774,51 @@ function panoHide(id) {
  * 长安的照片 CDN 在 WKWebView 里直连会被 ATS/防盗链拦掉（表现为格子一片空白），
  * 交给 App 的 URLSession 去取再吐回来就正常了。
  */
-function imgSrc(u) {
+/** 接口偶尔给的是相对地址，补成官方域名再交给代理 */
+function absUrl(u) {
   if (!u) return '';
-  if (/^https?:/i.test(u)) return '__img?u=' + encodeURIComponent(u);
-  return u;
+  if (/^https?:/i.test(u)) return u;
+  if (u.charAt(0) === '/') return 'https://incallapi.changan.com.cn' + u;
+  return '';
+}
+
+/** 缩略图没有就用原图（有的车型只回 url） */
+function imgSrc(u) {
+  const a = absUrl(u);
+  return a ? '__img?u=' + encodeURIComponent(a) : '';
+}
+
+/**
+ * 图片加载兜底：先试本机代理，代理失败就直接连原地址；都不行再在格子上写「加载失败」。
+ * 走代理是为了绕开 WKWebView 的 ATS 和防盗链，直连是最后的退路。
+ */
+function panoImgFail(img) {
+  const direct = img.getAttribute('data-direct') || '';
+  if (direct && img.getAttribute('data-tried') !== '1') {
+    img.setAttribute('data-tried', '1');
+    img.src = direct;
+    return;
+  }
+  img.classList.add('img-fail');
+  const cell = img.closest('.pano-cell');
+  if (cell && !cell.querySelector('.img-tip')) {
+    let host = '';
+    try { host = new URL(direct).host; } catch (e) { host = ''; }
+    const tip = document.createElement('span');
+    tip.className = 'img-tip';
+    tip.textContent = host ? '加载失败 · ' + host : '加载失败';
+    cell.appendChild(tip);
+  }
 }
 
 function cellHtml(it) {
+  const full = absUrl(it.url);
+  const thumb = absUrl(it.thumb) || full;
+  const directAttr = thumb.replace(/"/g, '&quot;');
   return `<div class="pano-cell" data-url="${imgSrc(it.url)}" data-id="${it.id || ''}"
       data-name="${it.name || ''}" data-task="${it.taskId || ''}">
-    <img src="${imgSrc(it.thumb)}" loading="lazy" alt=""
-         onerror="this.classList.add('img-fail');this.alt='加载失败'">
+    <img src="${imgSrc(thumb)}" data-direct="${directAttr}" loading="lazy" alt=""
+         onerror="panoImgFail(this)">
     <span>${DIR[it.dir] || ''}</span>
   </div>`;
 }
