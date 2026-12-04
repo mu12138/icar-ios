@@ -14,7 +14,7 @@ Swift 只负责数据与系统能力（`NativeBridge` 实现安卓 `Native.*` �
 
 | 项 | 值 |
 |---|---|
-| 版本 | **1.3 (26)**（`project.yml` 四个字段一起改，脚本会自动改） |
+| 版本 | **1.5 (28)**（`project.yml` 四个字段一起改，脚本会自动改） |
 | 仓库 | `https://github.com/mu12138/icar-ios`（main，公开） |
 | 出包落点 | `/1000/AI/icar-mod/分享/`、夸克「iOS 测试版」、「我的分享/iOS控车（先下载后解压）」 |
 | 更新/公告源 | 仓库里的 `update/version.json`（iOS 专用，与安卓 `icar-update` 隔离） |
