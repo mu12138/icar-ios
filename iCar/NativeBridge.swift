@@ -221,9 +221,11 @@ final class NativeBridge: NSObject {
             let code = args.count > 1 ? (args[1] as? String ?? "") : ""
             await reply(cb) { try await ChangAnAPI.login(phone: phone, code: code) }
         case "air":
+            // 第一个参数是设定温度（℃），0 = 不指定，沿用车上原来的设定
+            let acTemp = (args.first as? NSNumber)?.intValue ?? 0
             await reply(cb) {
-                let r = try await ChangAnAPI.openExec("openAir")
-                self.lastAcLog = "OPEN: " + r
+                let r = try await ChangAnAPI.openExec("openAir", temperature: acTemp)
+                self.lastAcLog = "OPEN: " + r + (acTemp > 0 ? " @\(acTemp)℃" : "")
                 return r
             }
         case "airOff":

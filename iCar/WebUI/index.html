@@ -109,10 +109,12 @@
       </div>
     </div>
     <div class="ac-main">
+      <button class="ac-step" id="ac-minus" aria-label="调低温度">−</button>
       <div class="ac-val"><span id="ac-temp">--</span><small>℃</small></div>
-      <div class="ac-k2">车内温度</div>
+      <button class="ac-step" id="ac-plus" aria-label="调高温度">＋</button>
     </div>
-    <div class="ac-sub" id="ac-sub">设定 --℃ · 车外 --℃</div>
+    <div class="ac-k2" id="ac-k2">设定温度</div>
+    <div class="ac-sub" id="ac-sub">车内 --℃ · 车外 --℃</div>
     <div class="ac-note" id="ac-note"></div>
     <div class="ac-hint" id="ac-hint"></div>
   </div>
@@ -505,6 +507,25 @@
     <span class="sheet-x" id="theme-x">关闭</span>
   </div>
   <div class="sheet-bd">
+    <div class="set-hd">外观主题</div>
+    <div class="th-row stack">
+      <div><span class="lb">主题</span><span class="sub">新拟态是整套浅色皮肤，只留强调色与强度可调</span></div>
+      <div class="chip-row">
+        <div class="chip" data-theme-mode="custom">自定义</div>
+        <div class="chip" data-theme-mode="neu">新拟态</div>
+      </div>
+    </div>
+    <div class="th-row stack" id="neu-level" style="display:none">
+      <div><span class="lb">拟态强度</span><span class="sub">阴影越强，浮起感越明显</span></div>
+      <div class="chip-row">
+        <div class="chip" data-neulv="soft">柔和</div>
+        <div class="chip" data-neulv="strong">增强</div>
+        <div class="chip" data-neulv="stronger">更强</div>
+      </div>
+    </div>
+    <div class="th-note" id="neu-note" style="display:none">新拟态：浅色底板，元素靠双向阴影浮起/按下；背景图与卡片细项在它下面不起作用。</div>
+
+    <div id="custom-group">
     <div class="set-hd">默认主题</div>
     <div class="theme-grid" id="theme-grid"></div>
 
@@ -556,13 +577,15 @@
       <div><span class="lb">图标颜色</span><span class="lb-sub">不跟字体颜色</span></div>
       <div class="swatch" id="sw-icon"></div>
     </div>
+    <div class="th-btns" style="margin-top:14px">
+      <button class="th-btn" id="theme-reset">恢复默认外观</button>
+    </div>
+    </div><!-- /custom-group -->
+
+    <div class="set-hd">主题颜色</div>
     <div class="th-row" data-color="accent">
       <div><span class="lb">强调色</span></div>
       <div class="swatch" id="sw-accent"></div>
-    </div>
-
-    <div class="th-btns" style="margin-top:14px">
-      <button class="th-btn" id="theme-reset">恢复默认外观</button>
     </div>
   </div>
 </div>

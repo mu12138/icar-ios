@@ -266,10 +266,15 @@ extension ChangAnAPI {
 
     /// 走开放平台下发（空调专用）
     @discardableResult
-    static func openExec(_ cmd: String) async throws -> String {
+    static func openExec(_ cmd: String, temperature: Int = 0) async throws -> String {
         let at = try await openToken()
         let id = try carId()
-        let payload: [String: Any] = ["mapArgsJson": "{}", "senderType": "APP", "cmd": cmd, "carId": id]
+        // 开空调时把温度塞进 mapArgsJson（字符串化 JSON）：{"temperature":"24"}；关空调传 {}
+        var arg: [String: String] = [:]
+        if cmd == "openAir" && temperature > 0 { arg["temperature"] = String(temperature) }
+        let argJSON = (try? JSONSerialization.data(withJSONObject: arg))
+            .flatMap { String(data: $0, encoding: .utf8) } ?? "{}"
+        let payload: [String: Any] = ["mapArgsJson": argJSON, "senderType": "APP", "cmd": cmd, "carId": id]
         let data = try JSONSerialization.data(withJSONObject: payload)
         let r = try await openPost(openBase + "/openc-apigw/vrtm-agent/api/v2/open/car-control/" + cmd,
                                    ctype: "application/json; charset=utf-8",

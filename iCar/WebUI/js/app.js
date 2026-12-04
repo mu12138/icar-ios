@@ -55,7 +55,7 @@ const api = {
   logout: () => { try { Native.logout(); } catch (e) {} },
   photos: () => invoke(id => Native.photos(id)).then(s => JSON.parse(s)),
   capture: () => invoke(id => Native.capture(id)),
-  air: () => invoke(id => Native.air(0, 0, 0, id)),
+  air: (temp) => invoke(id => Native.air(temp | 0, 0, 0, id)),
   airOff: () => invoke(id => Native.airOff(id)),
   acDiag: () => { try { return Native.acDiag(); } catch (e) { return ''; } },
   raw: () => invoke(id => Native.rawStatus(id)),
@@ -1365,7 +1365,7 @@ function renderStatus(d) {
   acState.inTemp = d.tempIn;
   acState.setTemp = parseInt(d.acTemp, 10) || null;
   paintAc();
-  $('ac-sub').textContent = `设定 ${acState.setTemp || '--'}℃ · 车外 ${d.tempOut}℃`;
+  $('ac-sub').textContent = `车内 ${d.tempIn ?? '--'}℃ · 车外 ${d.tempOut ?? '--'}℃ · 车端设定 ${acState.setTemp || '--'}℃`;
 
   // 油量低时先提醒，免得点了以为成功
   const fuelPct = pickFuel(d);
@@ -2047,13 +2047,24 @@ function bindPano() {
 // ---------------- 空调 ----------------
 // 开放平台通道只能开关，不支持调温/风量，所以这里只显示车内温度
 // 成败一律以「操作记录」里车端回执为准，和操作记录页面显示完全一致
+const AC_TEMP_KEY = 'icar.acTemp';
+const AC_TEMP_MIN = 18, AC_TEMP_MAX = 32;
+function acTarget() {
+  const v = parseInt(store.get(AC_TEMP_KEY, '24'), 10);
+  if (isNaN(v)) return 24;
+  return Math.min(AC_TEMP_MAX, Math.max(AC_TEMP_MIN, v));
+}
 const acState = { on: false, inTemp: null, setTemp: null, pending: null };
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 function paintAc() {
-  const v = acState.inTemp;
-  $('ac-temp').textContent = (v === null || v === undefined || v === '' || isNaN(v)) ? '--' : v;
+  // 中间大数字是「设定温度」（要下发的值），车内温度放在副标题里
+  const tEl = $('ac-temp');
+  if (tEl) tEl.textContent = String(acTarget());
+  const minus = $('ac-minus'), plus = $('ac-plus');
+  if (minus) minus.disabled = acState.pending !== null;
+  if (plus) plus.disabled = acState.pending !== null;
 
   const st = $('ac-state');
   const on = $('ac-on'), off = $('ac-off');
@@ -2071,6 +2082,15 @@ function paintAc() {
   // 当前状态那个按钮亮着，另一个灰掉（点灰的也能执行，只是提示当前不是这个状态）
   if (on) { on.textContent = '开启'; on.className = 'ac-power' + (acState.on ? '' : ' idle'); }
   if (off) { off.textContent = '关闭'; off.className = 'ac-power' + (acState.on ? ' idle' : ''); }
+}
+
+/** 温度步进：只在开空调时把目标温度带下去，空调已开时不重复下发 */
+function stepAcTemp(delta) {
+  const next = Math.min(AC_TEMP_MAX, Math.max(AC_TEMP_MIN, acTarget() + delta));
+  if (next === acTarget()) { toast(delta > 0 ? '已经最高 ' + AC_TEMP_MAX + '℃' : '已经最低 ' + AC_TEMP_MIN + '℃'); return; }
+  store.set(AC_TEMP_KEY, String(next));
+  paintAc();
+  toast('设定 ' + next + '℃' + (acState.on ? '（下次开启生效）' : ''));
 }
 
 // auth=true 表示是授权/登录态的问题，直接给「重新登录」的指引
@@ -2142,7 +2162,6 @@ async function waitAcRecord(kind, t0, timeout) {
 
 async function setAc(expectOn) {
   if (acState.pending !== null) return;
-  if (acState.on === expectOn) { toast(expectOn ? '空调已经是开启状态' : '空调已经是关闭状态'); return; }
 
   const kind = expectOn ? 'openair' : 'closeair';
   if (needConfirm()) {
@@ -2159,7 +2178,7 @@ async function setAc(expectOn) {
   const t0 = Date.now();
 
   try {
-    if (expectOn) await api.air(); else await api.airOff();
+    if (expectOn) await api.air(acTarget()); else await api.airOff();
     toast('指令已下发，等待车端回执…');
 
     const rec = await waitAcRecord(kind, t0, 15000);
@@ -2204,6 +2223,9 @@ async function setAc(expectOn) {
 
 function bindAc() {
   const on = $('ac-on'), off = $('ac-off');
+  const minus = $('ac-minus'), plus = $('ac-plus');
+  if (minus) minus.addEventListener('click', () => stepAcTemp(-1));
+  if (plus) plus.addEventListener('click', () => stepAcTemp(1));
   if (on) on.addEventListener('click', () => setAc(true));
   if (off) off.addEventListener('click', () => setAc(false));
   $('ac-hint').addEventListener('click', showAcDiag);
@@ -2616,6 +2638,8 @@ function bindGate() {
 
 // ---------------- 外观 / 主题 ----------------
 const TH = {
+  themeMode: ['icar.themeMode', 'custom'],   // custom 自定义 / neu 新拟态
+  neuLevel:  ['icar.neuLevel', 'strong'],    // 拟态强度 soft / strong / stronger
   bgBlur:    ['icar.bgBlur', '0'],
   bgDim:     ['icar.bgDim', '0'],
   cardStyle: ['icar.cardStyle', 'glass'],
@@ -2699,6 +2723,13 @@ function hxLight(hex, t) {
 /** 把当前主题写进 CSS 变量 */
 function applyTheme() {
   const root = document.documentElement;
+  const mode = thGet('themeMode');
+  const neu = mode === 'neu';
+  document.body.classList.toggle('neu', neu);
+  document.body.classList.toggle('lv-soft', neu && thGet('neuLevel') === 'soft');
+  document.body.classList.toggle('lv-strong', neu && thGet('neuLevel') === 'strong');
+  document.body.classList.toggle('lv-stronger', neu && thGet('neuLevel') === 'stronger');
+
   const cc = thGet('cardColor'), tc = thGet('txtColor'), ac = thGet('accent');
   const ca = Math.max(0, Math.min(100, +thGet('cardAlpha') || 0)) / 100;
   const radius = Math.max(0, Math.min(34, +thGet('cardRadius') || 0));
@@ -2739,7 +2770,20 @@ function applyTheme() {
     }
   }
   const dimEl = $('bg-shade');
-  if (dimEl) dimEl.style.opacity = String(dim / 100);
+  if (dimEl) dimEl.style.opacity = neu ? '0' : String(dim / 100);
+
+  if (neu) {
+    // 浅色底板：卡片与页面同族色，全靠白高光 + 蓝灰暗影分层次
+    root.style.setProperty('--card-rgb', '233,236,241');
+    root.style.setProperty('--card', '#E9ECF1');
+    root.style.setProperty('--card-b', '#DFE3EA');
+    root.style.setProperty('--txt', '#2B3038');
+    root.style.setProperty('--txt-2', 'rgba(43,48,56,.82)');
+    root.style.setProperty('--txt-3', 'rgba(43,48,56,.62)');
+    root.style.setProperty('--icon', '#3A404B');
+    root.style.setProperty('--bg', '#E6E9EF');
+    root.style.setProperty('--sh', '0');
+  }
 }
 
 /** 把偏好里的值同步回面板控件 */
@@ -2753,6 +2797,12 @@ function syncThemeUI() {
   cs.value = thGet('cardShadow'); $('card-shadow-v').textContent = thGet('cardShadow') + '%';
   const st = thGet('cardStyle');
   document.querySelectorAll('.chip[data-style]').forEach(c => c.classList.toggle('on', c.dataset.style === st));
+  const mode = thGet('themeMode'), lv = thGet('neuLevel');
+  document.querySelectorAll('.chip[data-theme-mode]').forEach(c => c.classList.toggle('on', c.dataset.themeMode === mode));
+  document.querySelectorAll('.chip[data-neulv]').forEach(c => c.classList.toggle('on', c.dataset.neulv === lv));
+  const lvRow = $('neu-level'), note = $('neu-note');
+  if (lvRow) lvRow.style.display = mode === 'neu' ? '' : 'none';
+  if (note) note.style.display = mode === 'neu' ? '' : 'none';
   $('sw-card').style.background = thGet('cardColor');
   $('sw-text').style.background = thGet('txtColor');
   $('sw-icon').style.background = thGet('iconColor');
@@ -2919,6 +2969,24 @@ function bindTheme() {
       thSet('cardStyle', c.dataset.style);
       document.querySelectorAll('.chip[data-style]').forEach(x => x.classList.toggle('on', x === c));
       applyTheme();
+    });
+  });
+
+  // 主题：自定义 / 新拟态
+  document.querySelectorAll('.chip[data-theme-mode]').forEach(c => {
+    c.addEventListener('click', () => {
+      thSet('themeMode', c.dataset.themeMode);
+      applyTheme();
+      syncThemeUI();
+      toast(c.dataset.themeMode === 'neu' ? '已切到新拟态' : '已切回自定义', 'ok');
+    });
+  });
+  // 新拟态强度：柔和 / 增强 / 更强
+  document.querySelectorAll('.chip[data-neulv]').forEach(c => {
+    c.addEventListener('click', () => {
+      thSet('neuLevel', c.dataset.neulv);
+      applyTheme();
+      syncThemeUI();
     });
   });
 

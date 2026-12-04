@@ -576,7 +576,16 @@ body.sheet-open { overflow: hidden; }
   animation: acwait 1.5s ease-in-out infinite;
 }
 @keyframes acwait { 0%, 100% { opacity: 1; } 50% { opacity: .55; } }
-.ac-main { display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 14px 0 4px; }
+.ac-main { display: flex; align-items: center; justify-content: center; gap: 18px; padding: 14px 0 4px; }
+/* 温度步进：圆形拟态按钮，按住有下沉反馈 */
+.ac-step {
+  flex: none; width: 42px; height: 42px; border: 0; border-radius: 50%;
+  background: rgba(var(--card-rgb), .1); color: var(--txt);
+  font-size: 20px; line-height: 1; font-weight: 600; font-family: inherit;
+  display: flex; align-items: center; justify-content: center;
+}
+.ac-step:active { transform: scale(.94); background: rgba(var(--card-rgb), .17); }
+.ac-step:disabled { opacity: .4; }
 .ac-val { font-size: 46px; font-weight: 700; letter-spacing: -.03em; line-height: 1; text-align: center; }
 .ac-val small { font-size: 16px; font-weight: 400; color: var(--txt-3); margin-left: 2px; }
 .ac-k2 { font-size: 11px; color: var(--txt-3); letter-spacing: .04em; }
@@ -810,6 +819,10 @@ body.clear .cmd-row, body.clear .pk-row, body.clear .th-row {
   padding: 12px 14px; margin-bottom: 8px;
 }
 .th-row .lb { font-size: 13.5px; font-weight: 600; color: var(--txt); }
+/* 竖排行：标签在上、选项在下，选项多的时候不挤 */
+.th-row.stack { flex-direction: column; align-items: stretch; gap: 10px; }
+.th-row.stack .chip-row { justify-content: flex-start; flex-wrap: wrap; }
+.th-row.stack .chip { padding: 8px 16px; }
 .th-row .sub { display: block; font-size: 11px; color: var(--txt-3); margin-top: 4px; font-weight: 400; }
 .th-row .lb-sub { font-size: 10.5px; color: var(--txt-3); margin-left: 7px; font-weight: 400; }
 .th-slider { padding: 12px 14px 6px; background: var(--card); border: 1px solid var(--card-b);
@@ -1084,3 +1097,101 @@ body.booting #login { display: none !important; }
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 .pano-cell img.img-fail { opacity: .25; }
+
+/* ===== 新拟态（Neumorphism）：浅色底板，元素靠双向阴影“长出来” =====
+   只在 body.neu 下生效；配色由 applyTheme() 写进 CSS 变量，这里只管形状与层次 */
+body.neu { background: #E6E9EF !important; }
+body.neu .bg, body.neu .bg::before, body.neu .bg::after, body.neu #bg-img { display: none !important; }
+body.neu #bg-shade { display: none !important; }
+
+/* 抬起：整块面板 */
+body.neu .card, body.neu .stat, body.neu .ac, body.neu .trip-item,
+body.neu .log-item, body.neu .pano-cell, body.neu .donate, body.neu .mtile {
+  background: #E9ECF1 !important;
+  border: 0 !important;
+  box-shadow: var(--neu-up, -6px -6px 14px rgba(255,255,255,.95), 8px 8px 18px rgba(160,173,194,.58)) !important;
+  backdrop-filter: none !important; -webkit-backdrop-filter: none !important;
+}
+/* 抬起：小控件 */
+body.neu .act, body.neu .iconbtn, body.neu .chip, body.neu .mini-btn,
+body.neu .ac-power, body.neu .ac-step, body.neu .btn, body.neu .th-btn,
+body.neu .cmd-row, body.neu .pk-row, body.neu .th-row {
+  background: #E9ECF1 !important;
+  border: 0 !important;
+  box-shadow: -4px -4px 9px rgba(255,255,255,.95), 5px 5px 12px rgba(160,173,194,.55) !important;
+  backdrop-filter: none !important; -webkit-backdrop-filter: none !important;
+}
+/* 浅底上状态色压深一档 */
+body.neu .chip.ok { color: #1B7A4C !important; }
+body.neu .chip.on { color: #2456C8 !important; }
+body.neu .chip.warn, body.neu .chip.err { color: #A8501A !important; }
+body.neu .donate-tag.wx { color: #1C8B52 !important; }
+body.neu .donate-tag.ali { color: #2F6FD0 !important; }
+
+/* 按下 / 选中 = 凹进去 */
+body.neu .act:active, body.neu .iconbtn:active, body.neu .chip:active,
+body.neu .mini-btn:active, body.neu .ac-power:active, body.neu .ac-step:active,
+body.neu .btn:active, body.neu .th-btn:active, body.neu .act.done, body.neu .ac-power.off {
+  box-shadow: var(--neu-in, inset -3px -3px 8px rgba(255,255,255,.92), inset 4px 4px 10px rgba(160,173,194,.55)) !important;
+  transform: none !important;
+}
+
+/* 弹层 / 设置行 */
+body.neu .sheet { background: #E6E9EF !important; box-shadow: none !important; border-radius: 26px 26px 0 0 !important; }
+body.neu .set-row, body.neu .th-row, body.neu .th-slider {
+  box-shadow: var(--neu-in, inset -3px -3px 8px rgba(255,255,255,.92), inset 4px 4px 10px rgba(160,173,194,.55)) !important;
+  border-radius: 16px !important;
+  margin-bottom: 8px !important;
+}
+body.neu .bar { background: #DDE1E8 !important; box-shadow: inset 0 1px 3px rgba(120,135,160,.45) !important; }
+body.neu .iconbtn, body.neu .ac-step { border-radius: 50% !important; }
+body.neu .stage { background: transparent !important; }
+body.neu .donate-tag { box-shadow: inset -2px -2px 6px rgba(255,255,255,.9), inset 3px 3px 7px rgba(160,173,194,.5) !important; }
+body.neu .donate-qr { box-shadow: 0 6px 16px rgba(120,135,160,.35) !important; }
+/* 主按钮保留主色填充（白字才看得见），其余按钮文字转深色 */
+body.neu .th-btn { color: #2B3038 !important; }
+body.neu .th-btn.primary {
+  background: linear-gradient(135deg, var(--accent), var(--accent-2)) !important;
+  color: #fff !important;
+  box-shadow: -3px -3px 8px rgba(255,255,255,.7), 4px 4px 10px rgba(36,86,230,.35) !important;
+}
+/* 开关：凹陷槽 + 主色滑块 */
+body.neu .switch {
+  background: #D5DAE3 !important;
+  border: 0 !important;
+  box-shadow: inset -2px -2px 5px rgba(255,255,255,.95), inset 3px 3px 7px rgba(130,145,172,.65) !important;
+}
+body.neu .switch.on {
+  background: linear-gradient(135deg, var(--accent), var(--accent-2)) !important;
+  box-shadow: -3px -3px 7px rgba(255,255,255,.9), 3px 3px 7px rgba(80,100,160,.28) !important;
+}
+body.neu .switch i { box-shadow: 0 1px 3px rgba(120,135,160,.45); }
+/* 提示条 */
+body.neu .toast {
+  background: #E9ECF1 !important; color: #2B3038 !important; border: 0 !important;
+  box-shadow: -4px -4px 10px rgba(255,255,255,.95), 5px 5px 14px rgba(150,163,185,.55) !important;
+}
+body.neu .toast.ok { color: #1B7A4C !important; }
+body.neu .toast.err { color: #B4322B !important; }
+/* 二次确认卡 */
+body.neu .cf-card {
+  background: #E9ECF1 !important; border: 0 !important;
+  box-shadow: -6px -6px 14px rgba(255,255,255,.95), 9px 9px 22px rgba(150,163,185,.6) !important;
+}
+body.neu .cf-t { color: #2B3038 !important; }
+body.neu .cf-d { color: rgba(43,48,56,.66) !important; }
+
+/* 新拟态下自定义项隐藏（强调色保留在外面） */
+body.neu #custom-group { display: none !important; }
+body.neu [data-color="accent"] .th-pick { display: none !important; }
+/* 强度档位：只影响阴影深度 */
+body.neu.lv-soft   { --neu-up: -4px -4px 10px rgba(255,255,255,.92), 6px 6px 13px rgba(165,178,198,.45);
+                     --neu-in: inset -2px -2px 6px rgba(255,255,255,.9), inset 3px 3px 8px rgba(165,178,198,.42); }
+body.neu.lv-strong { --neu-up: -6px -6px 14px rgba(255,255,255,.95), 8px 8px 18px rgba(160,173,194,.58);
+                     --neu-in: inset -3px -3px 8px rgba(255,255,255,.92), inset 4px 4px 10px rgba(160,173,194,.55); }
+body.neu.lv-stronger { --neu-up: -8px -8px 18px rgba(255,255,255,.98), 11px 11px 24px rgba(150,165,190,.7);
+                       --neu-in: inset -4px -4px 10px rgba(255,255,255,.95), inset 5px 5px 13px rgba(150,165,190,.62); }
+
+/* 新拟态是浅色底：顶栏文字与状态字要压深 */
+body.neu .st-top, body.neu .sec h2, body.neu .ac-title, body.neu .set-hd { color: #2B3038; }
+body.neu .bg-dim, body.neu #bg-shade { opacity: 0 !important; }
