@@ -105,6 +105,55 @@ enum ChangAnAPI {
         Store.set(car["seriesCode"] as? String ?? "", for: "seriesCode")
     }
 
+    // MARK: - 多车（车辆列表 / 切换）
+
+    /// 车辆列表：与安卓 cachedCars 同一个接口，缓存进 Keychain 的 cars（切车/登录都刷新）
+    static func refreshCars() async throws -> [[String: Any]] {
+        let j = try await getJSON("/app2/api/user/cars?type=0&token=TOKEN")
+        let arr = (j["data"] as? [[String: Any]]) ?? []
+        if arr.isEmpty { return cachedCars() }
+        if let d = try? JSONSerialization.data(withJSONObject: arr),
+           let s = String(data: d, encoding: .utf8) {
+            Store.set(s, for: "cars")
+        }
+        return arr
+    }
+
+    /// 本地缓存的车辆列表（没拉过就拉一次）
+    static func cachedCars() -> [[String: Any]] {
+        if let raw = Store.get("cars"), let d = raw.data(using: .utf8),
+           let a = try? JSONSerialization.jsonObject(with: d) as? [[String: Any]], !a.isEmpty {
+            return a
+        }
+        return []
+    }
+
+    /// 切车：把目标车的 carId / 名字 / 车型编码 / vin 写进 Keychain；
+    /// 控车码按车存（pinCode.<carId>），切走前先存旧的、切过来再取新的。
+    @discardableResult
+    static func switchCar(_ carId: String) async throws -> [String: Any] {
+        let list = try await refreshCars()
+        guard let t = list.first(where: { ($0["carId"] as? String) == carId }) else {
+            throw APIError.bad("车辆不在列表里，可能在别处被解绑了")
+        }
+        let old = Store.get("carId") ?? ""
+        if !old.isEmpty, old != carId, let pin = Store.get("pinCode"), !pin.isEmpty {
+            Store.set(pin, for: "pinCode.\(old)")
+        }
+        Store.set(carId, for: "carId")
+        Store.set(t["carName"] as? String ?? t["seriesName"] as? String ?? "我的车", for: "carName")
+        Store.set(t["seriesName"] as? String ?? "", for: "seriesName")
+        var code = t["seriesCode"] as? String ?? ""
+        if code.isEmpty { code = t["confCode"] as? String ?? "" }
+        if code.isEmpty { code = t["carConfCode"] as? String ?? "" }
+        if code.isEmpty { code = t["series"] as? String ?? "" }
+        Store.set(code, for: "seriesCode")
+        Store.set(t["vin"] as? String ?? "", for: "vin")
+        Store.del("pinCode")
+        if let saved = Store.get("pinCode.\(carId)") { Store.set(saved, for: "pinCode") }
+        return t
+    }
+
     // MARK: - token 维护
 
     static var loggedIn: Bool { Store.get("token") != nil }

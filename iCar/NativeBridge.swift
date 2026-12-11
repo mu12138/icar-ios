@@ -99,6 +99,8 @@ final class NativeBridge: NSObject {
         pickBg:   function (cb) { send('pickBg', [cb]); },
         clearBg:  function () { send('clearBg', []); },
         carMeta:  function (cb) { send('carMeta', [cb]); },
+        cars:     function (cb) { send('cars', [cb]); },
+        switchCar: function (id, cb) { send('switchCar', [id, cb]); },
         status:   function (cb) { send('status', [cb]); },
         rawStatus: function (cb) { send('rawStatus', [cb]); },
         exec:     function (cmd, cb) { send('exec', [cmd, cb]); },
@@ -192,6 +194,30 @@ final class NativeBridge: NSObject {
         case "carMeta":
             await reply(cb) {
                 try await ChangAnAPI.refreshCarMeta()
+                return self.stateJSON()
+            }
+        case "cars":
+            await reply(cb) {
+                let list = try await ChangAnAPI.refreshCars()
+                let cur = Store.get("carId") ?? ""
+                let out: [[String: Any]] = list.map { c in
+                    let id = c["carId"] as? String ?? ""
+                    return [
+                        "carId": id,
+                        "name": c["carName"] as? String ?? c["seriesName"] as? String ?? "我的爱车",
+                        "seriesName": c["seriesName"] as? String ?? "",
+                        "vin": c["vin"] as? String ?? "",
+                        "img": c["img"] as? String ?? "",
+                        "belong": c["belong"] as? String ?? "mine",
+                        "cur": id == cur
+                    ]
+                }
+                return Self.json(out)
+            }
+        case "switchCar":
+            let target = args.first as? String ?? ""
+            await reply(cb) {
+                try await ChangAnAPI.switchCar(target)
                 return self.stateJSON()
             }
         case "status":

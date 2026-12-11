@@ -163,6 +163,24 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await sleep(300);
     await check('点油量卡切 %', 'document.getElementById("s-fuel").textContent', v => /^62\s*%$/.test(String(v).trim()));
 
+    // 柔和主题：切过去后 body.soft 生效、色丸可见
+    await evaluate('document.getElementById("theme-sheet").classList.add("show"); true');
+    await evaluate(`document.querySelector('.chip[data-theme-mode="soft"]').click(); true`);
+    await sleep(300);
+    await check('柔和主题生效', 'document.body.classList.contains("soft")', v => v === true);
+    await check('柔和色丸显示', `document.getElementById('soft-tone-row').style.display !== 'none'`, v => v === true);
+    await check('柔和已写色调变量', `getComputedStyle(document.documentElement).getPropertyValue('--sb-txt').trim()`, v => !!v && String(v).trim().length > 0);
+    const softShot = await send('Page.captureScreenshot', { format: 'png' });
+    fs.writeFileSync(SHOT.replace(/\.png$/, '') + '-soft.png', Buffer.from(softShot.data, 'base64'));
+    await evaluate(`document.querySelector('.chip[data-theme-mode="custom"]').click(); document.getElementById('theme-sheet').classList.remove('show'); true`);
+    await sleep(200);
+    await check('切回自定义', 'document.body.classList.contains("soft")', v => v === false);
+
+    // 车辆名称 + 多车弹层
+    await check('有「车辆名称」设置', '!!document.getElementById("row-name")', v => v === true);
+    await check('有名称弹层', '!!document.getElementById("name-sheet")', v => v === true);
+    await check('有多车弹层', '!!document.getElementById("car-pop")', v => v === true);
+
     await check('更多面板无来源标记', `(function(){
       const el = document.getElementById('more');
       if (!el) return 'no-more';

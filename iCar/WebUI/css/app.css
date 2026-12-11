@@ -1195,3 +1195,310 @@ body.neu.lv-stronger { --neu-up: -8px -8px 18px rgba(255,255,255,.98), 11px 11px
 /* 新拟态是浅色底：顶栏文字与状态字要压深 */
 body.neu .st-top, body.neu .sec h2, body.neu .ac-title, body.neu .set-hd { color: #2B3038; }
 body.neu .bg-dim, body.neu #bg-shade { opacity: 0 !important; }
+
+
+/* ===== 柔和主题（从安卓 7.9.39 移植 2026-12-11）：软陶结构 + 9 套莫兰迪配色 ===== */
+/* 柔和配色选择：一排软陶色丸 */
+.tone-sw {
+  width: 24px; height: 24px; border-radius: 50%; background: var(--tc, #CC8974);
+  display: inline-block; cursor: pointer; flex: none; border: 2px solid rgba(255, 255, 255, .4);
+  box-shadow: inset 0 2px 3px rgba(255, 255, 255, .35), inset 0 -3px 6px rgba(0, 0, 0, .18), 0 2px 4px rgba(0, 0, 0, .15);
+}
+.tone-sw.on {
+  border-color: rgba(var(--sb-txt-rgb), .8);
+  box-shadow: inset 0 2px 3px rgba(255, 255, 255, .35), inset 0 -3px 6px rgba(0, 0, 0, .18),
+              0 0 0 2px rgba(var(--sb-txt-rgb), .35);
+}
+
+body.soft {
+  background: linear-gradient(180deg, var(--sb-bg-a) 0%, var(--sb-bg-b) 46%, var(--sb-bg-c) 100%) !important;
+}
+body.soft .bg, body.soft .bg::before, body.soft .bg::after,
+body.soft #bg-img, body.soft #bg-video, body.soft #bg-shade { display: none !important; }
+
+/* ---- 大块面：外圈陶边 + 下沉哑光面 ---- */
+body.soft .card, body.soft .stat, body.soft .ac, body.soft .tile, body.soft .trip-item,
+body.soft .log-item, body.soft .pano-cell, body.soft .donate, body.soft .mtile,
+body.soft .loc-cell, body.soft .pano, body.soft .model-cell, body.soft .pk-row {
+  border: 3px solid transparent !important;
+  border-radius: 26px !important;
+  background:
+    radial-gradient(118% 94% at 50% 34%, rgba(var(--sb-shade), .24) 0%, rgba(var(--sb-shade), .13) 42%, rgba(var(--sb-shade), 0) 74%) padding-box,
+    linear-gradient(180deg, var(--sb-face-a) 0%, var(--sb-face-b) 100%) padding-box,
+    linear-gradient(180deg, var(--sb-rim-a) 0%, var(--sb-rim-b) 55%, var(--sb-rim-c) 100%) border-box !important;
+  box-shadow:
+    0 18px 30px -14px rgba(var(--sb-shadow), .42),
+    0 7px 14px -6px rgba(var(--sb-shadow), .25),
+    inset 0 2px 4px -1px rgba(var(--sb-shade), .26),
+    inset 0 12px 24px -16px rgba(var(--sb-shade), .42),
+    inset 0 0 26px rgba(var(--sb-shade), .10),
+    inset 0 -3px 4px rgba(var(--sb-hi), .50) !important;
+  backdrop-filter: none !important; -webkit-backdrop-filter: none !important;
+}
+body.soft .stat, body.soft .pano-cell, body.soft .loc-cell, body.soft .mtile, body.soft .pk-row {
+  border-width: 2px !important;
+  border-radius: 18px !important;
+}
+
+/* ---- 珊瑚软陶按钮：边厚一点，面沉下去 ---- */
+body.soft .act, body.soft .btn, body.soft .th-btn.primary, body.soft .ac-power {
+  border: 5px solid transparent !important;
+  border-radius: 24px !important;
+  background:
+    radial-gradient(124% 96% at 50% 38%, rgba(var(--sb-btn-shade), .30) 0%, rgba(var(--sb-btn-shade), .15) 46%, rgba(var(--sb-btn-shade), 0) 80%) padding-box,
+    linear-gradient(180deg, var(--sb-btn-a) 0%, var(--sb-btn-b) 100%) padding-box,
+    linear-gradient(180deg, var(--sb-btn-rim-a) 0%, var(--sb-btn-rim-b) 52%, var(--sb-btn-rim-c) 100%) border-box !important;
+  color: var(--sb-txt) !important;
+  text-shadow: 0 1px 0 var(--sb-txt-sh);
+  box-shadow:
+    0 26px 42px -20px rgba(var(--sb-btn-shade), .50),
+    0 20px 34px -14px rgba(var(--sb-btn-shadow), .55),
+    0 8px 16px -6px rgba(var(--sb-btn-shadow), .32),
+    inset 0 2px 4px -1px rgba(var(--sb-btn-shade), .28),
+    inset 0 14px 26px -18px rgba(var(--sb-btn-shade), .48),
+    inset 0 0 24px rgba(var(--sb-btn-shade), .12),
+    inset 0 -3px 4px rgba(var(--sb-hi), .22) !important;
+  backdrop-filter: none !important; -webkit-backdrop-filter: none !important;
+}
+body.soft .btn, body.soft .th-btn.primary { border-radius: 100px !important; border-width: 4px !important; }
+body.soft .act { border-radius: 24px !important; }
+body.soft .act .mi, body.soft .btn .mi, body.soft .th-btn.primary .mi { background: var(--sb-txt) !important; box-shadow: none !important; }
+body.soft .act svg, body.soft .btn svg, body.soft .th-btn.primary svg { color: var(--sb-txt) !important; }
+body.soft .act span { color: var(--sb-txt) !important; text-shadow: 0 1px 0 var(--sb-txt-sh); }
+
+/* ---- 小控件：薄一点的陶边 ---- */
+body.soft .chip, body.soft .mini-btn, body.soft .iconbtn, body.soft .cmd-row,
+body.soft .th-btn, body.soft .cf-btn, body.soft .cp-btn, body.soft .pa-btn,
+body.soft .mm-btn, body.soft .picker .pk-row {
+  border: 2px solid transparent !important;
+  border-radius: 100px !important;
+  background:
+    linear-gradient(180deg, var(--sb-chip-a) 0%, var(--sb-chip-b) 100%) padding-box,
+    linear-gradient(180deg, var(--sb-chip-rim-a) 0%, var(--sb-chip-rim-b) 100%) border-box !important;
+  color: var(--sb-txt) !important;
+  text-shadow: 0 1px 0 var(--sb-txt-sh);
+  box-shadow:
+    0 8px 14px -8px rgba(var(--sb-shadow), .35),
+    inset 0 4px 7px -2px rgba(var(--sb-shade), .40),
+    inset 0 -1px 1px rgba(var(--sb-hi), .50) !important;
+  backdrop-filter: none !important; -webkit-backdrop-filter: none !important;
+}
+body.soft .iconbtn { border-radius: 50% !important; border-width: 3px !important; }
+body.soft .cmd-row, body.soft .picker .pk-row { border-radius: 16px !important; }
+body.soft .chip.on {
+  background:
+    linear-gradient(180deg, var(--sb-btn-a) 0%, var(--sb-btn-b) 100%) padding-box,
+    linear-gradient(180deg, var(--sb-btn-rim-a) 0%, var(--sb-btn-rim-b) 52%, var(--sb-btn-rim-c) 100%) border-box !important;
+  color: var(--sb-txt) !important; text-shadow: 0 1px 0 var(--sb-txt-sh);
+}
+body.soft .chip.ok { color: var(--sb-ok) !important; }
+/* 柔和主题：状态徽标也用它那套柔光底，别在米色底上贴一块硬琥珀 */
+body.soft .flag {
+  background: var(--sb-chip-a, #efe6e2) !important;
+  border: 2px solid transparent !important;
+  color: var(--sb-warn, #8a5300) !important;
+  text-shadow: 0 1px 0 var(--sb-txt-sh, rgba(255,255,255,.5));
+  box-shadow: 0 6px 12px -8px rgba(var(--sb-shadow), .35) !important;
+}
+body.soft .chip.warn, body.soft .chip.err { color: var(--sb-warn) !important; }
+body.soft .ac-power.off {
+  background:
+    linear-gradient(180deg, var(--sb-chip-a) 0%, var(--sb-chip-b) 100%) padding-box,
+    linear-gradient(180deg, var(--sb-chip-rim-a) 0%, var(--sb-chip-rim-b) 100%) border-box !important;
+  color: var(--sb-txt) !important; text-shadow: 0 1px 0 var(--sb-txt-sh);
+  box-shadow:
+    0 10px 18px -10px rgba(var(--sb-shadow), .35),
+    inset 0 2px 3px rgba(var(--sb-shade), .20),
+    inset 0 -1px 1px rgba(var(--sb-hi), .50) !important;
+}
+body.soft .act:active, body.soft .btn:active, body.soft .th-btn:active,
+body.soft .chip:active, body.soft .iconbtn:active, body.soft .mini-btn:active,
+body.soft .ac-power:active {
+  transform: translateY(1px) !important;
+  box-shadow:
+    0 8px 16px -10px rgba(var(--sb-btn-shadow), .5),
+    inset 0 6px 9px rgba(var(--sb-btn-shade), .46),
+    inset 0 -1px 1px rgba(var(--sb-hi), .18) !important;
+}
+
+/* ---- 设置面板 ---- */
+body.soft .sheet {
+  background: var(--sb-sheet) !important;
+  box-shadow: none !important;
+  border-radius: 28px 28px 0 0 !important;
+  backdrop-filter: none !important; -webkit-backdrop-filter: none !important;
+}
+body.soft .set-panel, body.soft .set-nav { background: transparent !important; box-shadow: none !important; }
+body.soft .set-hd { color: rgba(var(--sb-txt-rgb), .62) !important; }
+body.soft .set-row, body.soft .th-row, body.soft .th-slider {
+  border: 2px solid transparent !important;
+  border-radius: 18px !important; margin-bottom: 8px !important;
+  background:
+    linear-gradient(180deg, var(--sb-chip-a) 0%, var(--sb-chip-b) 100%) padding-box,
+    linear-gradient(180deg, var(--sb-chip-rim-a) 0%, var(--sb-chip-rim-b) 100%) border-box !important;
+  box-shadow:
+    0 10px 18px -10px rgba(var(--sb-shadow), .32),
+    inset 0 4px 7px -2px rgba(var(--sb-shade), .38),
+    inset 0 -1px 1px rgba(var(--sb-hi), .50) !important;
+}
+body.soft .card .lead {
+  background: linear-gradient(180deg, var(--sb-chip-a), var(--sb-chip-b)) !important;
+  box-shadow: inset 0 2px 3px rgba(var(--sb-shade), .2), 0 2px 4px rgba(var(--sb-shadow), .15) !important;
+}
+body.soft .stat .mi { background: var(--icon) !important; box-shadow: none !important; }
+body.soft svg.ico, body.soft .st-top svg { background: transparent !important; }
+body.soft .bar {
+  background: var(--sb-track) !important; border-radius: 100px;
+  box-shadow: inset 0 3px 5px rgba(var(--sb-shade), .30), inset 0 -1px 0 rgba(var(--sb-hi), .35) !important;
+}
+body.soft .bar > i {
+  background: linear-gradient(90deg, var(--sb-btn-rim-b), var(--sb-accent)) !important;
+  box-shadow: 0 1px 3px rgba(var(--sb-shadow), .30) !important;
+}
+
+/* ---- 3D 舞台：柔光 + 软陶投影 ---- */
+body.soft .stage { background: none !important; isolation: isolate; }
+body.soft .stage canvas { position: relative; z-index: 1; }
+body.soft .stage::before {
+  content: ''; position: absolute; left: 50%; top: 54%; width: 118%; height: 84%;
+  transform: translate(-50%, -50%); z-index: 0; pointer-events: none;
+  background: radial-gradient(ellipse 52% 44% at 50% 50%, rgba(var(--sb-hi), .34) 0%, rgba(255, 250, 245, 0) 70%);
+}
+body.soft .stage .hint { color: rgba(var(--sb-txt-rgb), .55) !important; }
+body.soft .brand { color: rgba(var(--sb-txt-rgb), .72) !important; }
+body.soft .brand .dot { background: var(--sb-accent) !important; box-shadow: 0 0 10px rgba(var(--sb-accent-rgb, var(--sb-txt-rgb)), .4) !important; }
+body.soft .grabber i { background: rgba(var(--sb-txt-rgb), .28) !important; }
+body.soft .grabber.open i { background: rgba(var(--sb-txt-rgb), .5) !important; }
+body.soft .tp-grab { background: var(--sb-chip-rim-b) !important; }
+
+/* ---- 开关 / 输入 ---- */
+body.soft .switch {
+  background: var(--sb-switch) !important; border: 0 !important;
+  box-shadow: inset 0 3px 6px rgba(var(--sb-shade), .32), inset 0 -1px 0 rgba(var(--sb-hi), .35) !important;
+}
+body.soft .switch.on {
+  background: linear-gradient(180deg, var(--sb-btn-rim-b), var(--sb-btn-rim-c)) !important;
+  box-shadow: inset 0 2px 4px rgba(var(--sb-btn-shade), .35), 0 2px 6px rgba(var(--sb-btn-shadow), .28) !important;
+}
+body.soft .switch i { background: var(--sb-chip-a) !important; box-shadow: 0 1px 3px rgba(var(--sb-shadow), .35) !important; }
+body.soft .field, body.soft .gate-input, body.soft .input {
+  background: var(--sb-field) !important; border: 0 !important; color: var(--sb-txt) !important;
+  box-shadow: inset 0 3px 5px rgba(var(--sb-shade), .28), inset 0 -1px 0 rgba(var(--sb-hi), .30) !important;
+}
+body.soft .gate-input:focus { box-shadow: inset 0 3px 5px rgba(var(--sb-shade), .28), 0 0 0 2px rgba(var(--sb-txt-rgb), .35) !important; }
+
+/* ---- 弹层 / 提示 / 色盘 ---- */
+body.soft .toast, body.soft .cf-card, body.soft .pa-box,
+body.soft .picker-card, body.soft .cp-card, body.soft .gate-card {
+  border: 3px solid transparent !important;
+  border-radius: 24px !important;
+  background:
+    linear-gradient(180deg, var(--sb-chip-a) 0%, var(--sb-chip-b) 100%) padding-box,
+    linear-gradient(180deg, var(--sb-chip-rim-a) 0%, var(--sb-chip-rim-b) 100%) border-box !important;
+  color: var(--sb-txt) !important;
+  box-shadow:
+    0 20px 34px -14px rgba(var(--sb-shadow), .45),
+    inset 0 2px 3px rgba(var(--sb-shade), .16) !important;
+}
+body.soft .toast { border-radius: 100px !important; }
+body.soft .toast.ok { color: var(--sb-ok) !important; }
+body.soft .toast.err { color: var(--sb-err) !important; }
+body.soft .cf-t, body.soft .pa-t, body.soft .cp-title { color: var(--sb-txt) !important; }
+body.soft .cf-d, body.soft .pa-hint { color: var(--sb-txt-2) !important; }
+body.soft .cf-btn, body.soft .cp-btn, body.soft .pa-btn { color: var(--sb-txt) !important; }
+body.soft .cp-hex {
+  background: var(--sb-field) !important; color: var(--sb-txt) !important; border: 0 !important;
+  box-shadow: inset 0 3px 5px rgba(var(--sb-shade), .26) !important;
+}
+body.soft .cp-img { background: var(--sb-field) !important; }
+body.soft .picker { background: rgba(var(--sb-ink), .40) !important; }
+body.soft .pk-lb { color: var(--sb-txt) !important; }
+body.soft .gate, body.soft .confirm, body.soft .pano-act, body.soft .cp { background: rgba(var(--sb-ink), .40) !important; }
+body.soft .tp .box {
+  border: 2px solid transparent !important; border-radius: 12px !important;
+  background:
+    linear-gradient(180deg, var(--sb-chip-a) 0%, var(--sb-chip-b) 100%) padding-box,
+    linear-gradient(180deg, var(--sb-chip-rim-a) 0%, var(--sb-chip-rim-b) 100%) border-box !important;
+  color: var(--sb-txt) !important;
+  box-shadow: 0 6px 12px -6px rgba(var(--sb-shadow), .35) !important;
+  backdrop-filter: none !important; -webkit-backdrop-filter: none !important;
+}
+body.soft .tp .box small { color: var(--sb-txt-3) !important; }
+body.soft .tp .box.warn { background: #FBE4C8 !important; color: #8A5200 !important; }
+body.soft .tp .ln { background: rgba(var(--sb-ink), .2) !important; }
+
+/* ---- 地图 / 全景 / 诊断 ---- */
+body.soft .loc-map {
+  background: var(--sb-track) !important; border: 0 !important; border-radius: 16px !important;
+  box-shadow: inset 0 3px 8px rgba(var(--sb-shade), .30) !important;
+}
+body.soft .mm-attr { color: var(--sb-txt-3) !important; }
+body.soft .pano-more { color: var(--sb-txt-2) !important; }
+body.soft .pano-cell { background: var(--sb-chip-a) !important; }
+body.soft .pano-cell span { background: var(--sb-chip-b) !important; color: var(--sb-txt) !important; }
+body.soft .check-item {
+  border: 2px solid transparent !important; border-radius: 14px !important;
+  background:
+    linear-gradient(180deg, var(--sb-chip-a) 0%, var(--sb-chip-b) 100%) padding-box,
+    linear-gradient(180deg, var(--sb-chip-rim-a) 0%, var(--sb-chip-rim-b) 100%) border-box !important;
+  box-shadow: 0 6px 12px -8px rgba(var(--sb-shadow), .3) !important;
+}
+body.soft .check-item.best { border-color: rgba(var(--sb-txt-rgb), .45) !important; }
+body.soft .check-item .ci-use { background: var(--sb-accent) !important; color: var(--sb-on-accent) !important; }
+body.soft .diag-pre, body.soft .raw-pre {
+  background: var(--sb-field) !important; border: 0 !important; color: var(--sb-txt-2) !important;
+  box-shadow: inset 0 3px 6px rgba(var(--sb-shade), .24) !important; border-radius: 14px;
+}
+
+/* ---- 主题选择面板 / 说明 ---- */
+body.soft .tp-sheet {
+  background: var(--sb-sheet) !important;
+  box-shadow: 0 -16px 34px rgba(var(--sb-shadow), .28) !important;
+}
+body.soft .tp-card .nm { color: var(--sb-txt-2) !important; }
+body.soft .tp-card.on .nm { color: var(--sb-txt) !important; }
+body.soft .tp-hint { color: var(--sb-txt-3) !important; }
+body.soft .th-note { color: rgba(var(--sb-txt-rgb), .62) !important; }
+
+/* 柔和配色选择：一排软陶色丸 */
+.tone-sw {
+  width: 24px; height: 24px; border-radius: 50%; background: var(--tc, #CC8974);
+  display: inline-block; cursor: pointer; flex: none; border: 2px solid rgba(255, 255, 255, .4);
+  box-shadow: inset 0 2px 3px rgba(255, 255, 255, .35), inset 0 -3px 6px rgba(0, 0, 0, .18), 0 2px 4px rgba(0, 0, 0, .15);
+}
+.tone-sw.on {
+  border-color: rgba(var(--sb-txt-rgb), .8);
+  box-shadow: inset 0 2px 3px rgba(255, 255, 255, .35), inset 0 -3px 6px rgba(0, 0, 0, .18),
+              0 0 0 2px rgba(var(--sb-txt-rgb), .35);
+}
+
+/* ===== 多车切换弹层（从安卓移植 2026-12-11） ===== */
+.car-pop {
+  position: fixed; z-index: 62; min-width: 176px; max-width: 76vw; padding: 6px;
+  border-radius: 16px; background: rgba(var(--card-rgb), .94);
+  border: 1px solid var(--card-b);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, .38);
+  -webkit-backdrop-filter: blur(22px) saturate(1.15); backdrop-filter: blur(22px) saturate(1.15);
+  opacity: 0; transform: translateY(-6px) scale(.97); pointer-events: none;
+  transition: opacity .15s ease, transform .15s ease;
+}
+body.neu .car-pop {
+  background: #E9ECF1 !important;
+  box-shadow: -6px -6px 14px rgba(255,255,255,.95), 8px 8px 18px rgba(160,173,194,.58) !important;
+  border-color: transparent;
+}
+body.soft .car-pop {
+  background: var(--sb-face-a) !important;
+  box-shadow: 0 6px 18px rgba(var(--sb-shade), .28) !important;
+  border-color: transparent;
+}
+.car-pop.show { opacity: 1; transform: none; pointer-events: auto; }
+.car-pop .cp-row {
+  display: flex; align-items: center; gap: 8px; padding: 10px 12px;
+  border-radius: 11px; cursor: pointer; font-size: 14px; font-weight: 600; white-space: nowrap;
+  color: var(--txt);
+}
+.car-pop .cp-row:active { background: rgba(var(--card-rgb), .2); }
+.car-pop .cp-row.on { background: rgba(var(--card-rgb), .14); }
+.car-pop .cp-row .cp-sub { font-size: 11px; font-weight: 400; color: var(--txt-3); }
+.car-pop .cp-row .cp-now { margin-left: auto; font-size: 11px; font-weight: 400; color: var(--accent); }

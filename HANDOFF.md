@@ -14,13 +14,16 @@ iOS 客户端是个**原生壳**：界面直接用安卓那套网页（`iCar/Web
 
 | 项 | 值 |
 |---|---|
-| 版本 | **1.6 (29)**（`project.yml` 四个字段一起改，脚本会自动改） |
+| 版本 | **1.8 (31)**（`project.yml` 四个字段一起改，脚本会自动改） |
 | 最低系统 | **iOS 16.0**（`project.yml` 的 `deploymentTarget.iOS`；改成 17 会让 iOS 16 装不上，见 §7） |
 | 仓库 | `https://github.com/mu12138/icar-ios`（main，**必须公开**，见 §7） |
 | 出包落点 | `/1000/AI/icar-mod/分享/`、夸克「iOS 测试版」（ipa）、「我的分享/iOS控车（先下载后解压）」（zip） |
 | 更新/公告源 | 仓库 `update/version.json`（iOS 专用，与安卓 `icar-update` 隔离） |
 | 线上推送 | `code=28 / version=1.5`，note=「增加了新拟态主题和空调调温」；notice=防倒卖公告（跳作者抖音） |
 | 安装方式 | Sideloadly + 免费 Apple ID（7 天重签）；企业签不稳，别用 |
+
+v1.8 的改动（相对 1.7）：**柔和主题**（9 套莫兰迪配色，移植自安卓 7.9.39）+ **多车切换**
+（点车名弹列表，carId/车型/vin 一起换、控车码按车存）+ **车辆名称自定义**（本机名，不改服务器）。
 
 v1.6 的改动（相对 1.5）：**最低系统 17.0 → 16.0**，功能不变（原生无 iOS 17 专属 API、`WebUI`
 无 iOS 16 不支持的 CSS/JS，已核对）。iOS 17/18 机器装同一个包。
@@ -70,9 +73,9 @@ v1.5 的改动（相对 1.2）：
 
 ```bash
 cd /1000/AI/icar-mod/ios-native
-./release-ios.sh 1.7           # 1) 出包：升版本四字段 → commit&push → 等 Actions → 下载 ipa 到 分享/ 与夸克「iOS 测试版」
+./release-ios.sh 1.9           # 1) 出包：升版本四字段 → commit&push → 等 Actions → 下载 ipa 到 分享/ 与夸克「iOS 测试版」
 # 2) 压 zip 并传到夸克「我的分享/iOS控车（先下载后解压）」
-./push-update.sh 1.7 30 https://pan.quark.cn/s/99af162ad542 "更新说明一句话"
+./push-update.sh 1.9 32 https://pan.quark.cn/s/99af162ad542 "更新说明一句话"
 # 3) 校验 raw + jsDelivr
 ```
 

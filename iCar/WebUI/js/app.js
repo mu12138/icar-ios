@@ -48,6 +48,8 @@ function invoke(fn) {
 const api = {
   state: () => { try { return JSON.parse(Native.state()); } catch (e) { return { loggedIn: false }; } },
   carMeta: () => invoke(id => Native.carMeta(id)).then(s => JSON.parse(s)),
+  cars: () => invoke(id => Native.cars(id)).then(s => JSON.parse(s)),
+  switchCar: id => invoke(i => Native.switchCar(id, i)),
   status: () => invoke(id => Native.status(id)).then(s => JSON.parse(s)),
   exec: cmd => invoke(id => Native.exec(cmd, id)),
   sendCode: phone => invoke(id => Native.sendCode(phone, id)),
@@ -2322,11 +2324,128 @@ function showNoticeBar(info) {
   if (go) go.onclick = openNotice;
 }
 
+// ---------------- 车辆名称（本机自定义，不改服务器） ----------------
+const NAME_KEY = 'icar.carName';
+let lastState = null;
+
+function carTitle(st) {
+  const custom = (store.get(NAME_KEY, '') || '').trim();
+  if (custom) return custom;
+  const s = st || lastState;
+  if (s && (s.seriesName || s.carName)) return s.seriesName || s.carName;
+  return '逸动 PLUS';
+}
+
+function paintTitle() {
+  const el = $('car-name');
+  if (el) el.textContent = carTitle(lastState);
+}
+
+function setName(v) {
+  const t = String(v || '').trim();
+  store.set(NAME_KEY, t);
+  paintTitle();
+  syncNameUI();
+}
+
+function syncNameUI() {
+  const sub = $('name-sub');
+  if (sub) sub.textContent = (store.get(NAME_KEY, '') || '').trim() || '默认用车型名';
+}
+
+function bindName() {
+  const row = $('row-name');
+  if (!row) return;
+  syncNameUI();
+  row.addEventListener('click', () => {
+    const inp = $('name-input');
+    if (inp) inp.value = store.get(NAME_KEY, '') || '';
+    $('name-sheet').classList.add('show');
+  });
+  const close = () => $('name-sheet').classList.remove('show');
+  $('name-x').addEventListener('click', close);
+  $('name-save').addEventListener('click', () => {
+    setName($('name-input').value);
+    close();
+    toast('车辆名称已更新', 'ok');
+  });
+  $('name-reset').addEventListener('click', () => {
+    setName('');
+    close();
+    toast('已恢复车型名', 'ok');
+  });
+}
+
+// ---------------- 多车切换（点左上角车名） ----------------
+function carRowHtml(c) {
+  const sub = c.seriesName && c.seriesName !== c.name ? `<span class="cp-sub">${c.seriesName}</span>` : '';
+  return `<div class="cp-row${c.cur ? ' on' : ''}" data-car="${c.carId}">
+    <span>${c.name || '我的爱车'}</span>${sub}
+    ${c.cur ? '<span class="cp-now">当前</span>' : ''}
+  </div>`;
+}
+
+function closeCarPop() {
+  const pop = $('car-pop');
+  if (pop) pop.classList.remove('show');
+}
+
+async function openCarPop() {
+  const nm = $('car-name'), pop = $('car-pop'), box = $('car-pop-list');
+  if (!nm || !pop || !box) return;
+  let list = [];
+  try { list = await api.cars(); } catch (e) { toast('车辆列表读取失败：' + e.message, 'err'); return; }
+  if (!list || !list.length) { toast('只读到一辆车，或者车辆列表还没同步', 'err'); return; }
+  if (list.length <= 1) { toast('这个账号只有一辆车', 'err'); return; }
+  box.innerHTML = list.map(carRowHtml).join('');
+  box.querySelectorAll('.cp-row').forEach(row => {
+    row.addEventListener('click', (ev) => { ev.stopPropagation(); switchToCar(row.dataset.car); });
+  });
+  pop.classList.add('show');
+  const r = nm.getBoundingClientRect(), w = pop.offsetWidth, h = pop.offsetHeight;
+  let left = Math.max(10, Math.min(r.left - 8, window.innerWidth - w - 10));
+  let top = r.bottom + 8;
+  if (top + h > window.innerHeight - 12) top = Math.max(12, r.top - h - 8);
+  pop.style.left = left + 'px';
+  pop.style.top = top + 'px';
+}
+
+async function switchToCar(id) {
+  if (!id) return;
+  closeCarPop();
+  toast('正在切换车辆…');
+  try {
+    await api.switchCar(id);
+    // 车模 / 主题 / 车况都按车重新加载，重载页面最稳（与安卓一致）
+    setTimeout(() => location.reload(), 400);
+  } catch (e) {
+    toast('切换失败：' + e.message, 'err');
+  }
+}
+
+function bindCarSwitch() {
+  const nm = $('car-name'), pop = $('car-pop');
+  if (!nm || !pop) return;
+  nm.addEventListener('click', (ev) => {
+    ev.stopPropagation();
+    if (pop.classList.contains('show')) { closeCarPop(); return; }
+    openCarPop();
+  });
+  document.addEventListener('click', (ev) => {
+    if (!pop.classList.contains('show')) return;
+    if (pop.contains(ev.target) || nm.contains(ev.target)) return;
+    closeCarPop();
+  }, true);
+  window.addEventListener('scroll', closeCarPop, { passive: true });
+  window.addEventListener('resize', closeCarPop);
+}
+
 function showApp(st) {
   $('login').classList.add('hidden');
   $('app').classList.remove('hidden');
   document.body.classList.remove('booting');
-  $('car-name').textContent = (st && st.seriesName) ? st.seriesName : '逸动 PLUS';
+  lastState = st || null;
+  paintTitle();
   renderGrid();
   applyVisibility();
   paintSwitches();
@@ -2421,6 +2540,7 @@ async function syncCarMeta() {
 
 function start() {
   const st = hasNative ? api.state() : { loggedIn: false };
+  lastState = st || null;
   if (st.loggedIn) { showApp(st); syncCarMeta(); checkUpdate(st.versionCode); } else showLogin();
 }
 
@@ -2447,9 +2567,124 @@ function bindGate() {
 
 
 // ---------------- 外观 / 主题 ----------------
+const SOFT_TONES = {
+  rose: {
+    name: '柔和·豆沙', bg: ['#DCD2D1', '#D3C7C5', '#C9B8B6'], sheet: '#CFC1BF',
+    face: ['#E9E3E2', '#EDE9E8'], rim: ['#EFECEB', '#DCD2D1', '#C7B5B3'],
+    shade: '77,59,56', shadow: '121,97,93',
+    btn: ['#CBBBB9', '#CFC1BF'], btnRim: ['#E6E1E0', '#C7B5B3', '#B29895'],
+    btnShade: '65,50,47', btnShadow: '114,93,90',
+    chip: ['#E9E3E2', '#EDE9E8'], chipRim: ['#EFECEB', '#DCD2D1'],
+    field: '#E4DDDC', track: '#E0D8D7', sw: '#DED5D4',
+    txt: '#604C48', txtRgb: '96,76,72', accent: '#A2746D', icon: '#7F615C', ink: '54,40,38'
+  },
+  blue: {
+    name: '柔和·雾霾蓝', bg: ['#D1D7DB', '#C5CCD3', '#B6C0C8'], sheet: '#BFC7CE',
+    face: ['#E3E6E8', '#E8EBED'], rim: ['#EBEDEF', '#D1D7DB', '#B3BDC6'],
+    shade: '56,67,76', shadow: '94,108,120',
+    btn: ['#B9C2CB', '#BFC7CE'], btnRim: ['#E0E3E6', '#B3BDC6', '#95A4B1'],
+    btnShade: '48,57,65', btnShadow: '90,103,114',
+    chip: ['#E3E6E8', '#E8EBED'], chipRim: ['#EBEDEF', '#D1D7DB'],
+    field: '#DDE1E4', track: '#D7DCE0', sw: '#D4D9DD',
+    txt: '#49555F', txtRgb: '73,85,95', accent: '#6E89A0', icon: '#5D6F7E', ink: '38,46,54'
+  },
+  sage: {
+    name: '柔和·鼠尾草', bg: ['#D5DBD2', '#CAD2C6', '#BDC7B7'], sheet: '#C5CEC0',
+    face: ['#E5E8E3', '#EAEDE9'], rim: ['#EDEFEC', '#D5DBD2', '#BAC5B4'],
+    shade: '63,75,57', shadow: '103,119,95',
+    btn: ['#BFCABA', '#C5CEC0'], btnRim: ['#E2E6E0', '#BAC5B4', '#9FB097'],
+    btnShade: '54,64,48', btnShadow: '99,112,92',
+    chip: ['#E5E8E3', '#EAEDE9'], chipRim: ['#EDEFEC', '#D5DBD2'],
+    field: '#DFE4DD', track: '#DADFD7', sw: '#D7DDD5',
+    txt: '#515E4A', txtRgb: '81,94,74', accent: '#809E71', icon: '#697D5F', ink: '44,53,39'
+  },
+  mauve: {
+    name: '柔和·藕荷', bg: ['#DBD2DA', '#D2C6D2', '#C7B7C7'], sheet: '#CEC0CD',
+    face: ['#E8E3E8', '#EDE9EC'], rim: ['#EFECEF', '#DBD2DA', '#C5B4C5'],
+    shade: '75,57,75', shadow: '119,95,118',
+    btn: ['#CABAC9', '#CEC0CD'], btnRim: ['#E6E0E5', '#C5B4C5', '#B097AF'],
+    btnShade: '64,48,63', btnShadow: '112,92,112',
+    chip: ['#E8E3E8', '#EDE9EC'], chipRim: ['#EFECEF', '#DBD2DA'],
+    field: '#E4DDE4', track: '#DFD7DF', sw: '#DDD5DD',
+    txt: '#5E4A5D', txtRgb: '94,74,93', accent: '#9E719C', icon: '#7D5F7C', ink: '53,39,52'
+  },
+  oat: {
+    name: '柔和·燕麦', bg: ['#DAD7D2', '#D1CDC7', '#C6C1B9'], sheet: '#CCC8C1',
+    face: ['#E8E6E3', '#ECEBE9'], rim: ['#EEEDEC', '#DAD7D2', '#C4BFB6'],
+    shade: '74,68,59', shadow: '117,110,97',
+    btn: ['#C8C4BB', '#CCC8C1'], btnRim: ['#E5E4E1', '#C4BFB6', '#ADA699'],
+    btnShade: '62,58,50', btnShadow: '111,104,93',
+    chip: ['#E8E6E3', '#ECEBE9'], chipRim: ['#EEEDEC', '#DAD7D2'],
+    field: '#E3E1DE', track: '#DFDCD8', sw: '#DCDAD5',
+    txt: '#5C564C', txtRgb: '92,86,76', accent: '#9A8C75', icon: '#7A7161', ink: '52,47,40'
+  },
+  slate: {
+    name: '柔和·灰青', bg: ['#D2DBDA', '#C6D2D2', '#B7C7C7'], sheet: '#C0CECD',
+    face: ['#E3E8E8', '#E9EDEC'], rim: ['#ECEFEF', '#D2DBDA', '#B4C5C5'],
+    shade: '57,75,75', shadow: '95,119,118',
+    btn: ['#BACAC9', '#C0CECD'], btnRim: ['#E0E6E5', '#B4C5C5', '#97B0AF'],
+    btnShade: '48,64,63', btnShadow: '92,112,112',
+    chip: ['#E3E8E8', '#E9EDEC'], chipRim: ['#ECEFEF', '#D2DBDA'],
+    field: '#DDE4E4', track: '#D7DFDF', sw: '#D5DDDD',
+    txt: '#4A5E5D', txtRgb: '74,94,93', accent: '#719E9C', icon: '#5F7D7C', ink: '39,53,52'
+  },
+  mocha: {
+    name: '柔和·灰咖', bg: ['#CDC6C1', '#C5BBB5', '#BAAEA6'], sheet: '#C0B6AF',
+    face: ['#DAD5D2', '#DFDBD8'], rim: ['#E1DDDB', '#CDC6C1', '#B8ABA3'],
+    shade: '58,50,44', shadow: '102,90,82',
+    btn: ['#BCB1A9', '#C0B6AF'], btnRim: ['#D8D3D0', '#B8ABA3', '#A29185'],
+    btnShade: '46,40,35', btnShadow: '96,85,78',
+    chip: ['#DAD5D2', '#DFDBD8'], chipRim: ['#E1DDDB', '#CDC6C1'],
+    field: '#D6D0CC', track: '#D2CBC6', sw: '#CFC8C4',
+    txt: '#4D433D', txtRgb: '77,67,61', accent: '#8E7361', icon: '#6B5C52', ink: '35,30,26'
+  },
+  // ---- Catppuccin 两套（2026-12-04）：拿铁浅色 + 灰紫深色，深色是深底软陶 ----
+  latte: {
+    name: '柔和·拿铁', bg: ['#E6E9EF', '#DEE3EC', '#D4DAE6'], sheet: '#DCE1EB',
+    face: ['#EFF2F8', '#F3F6FA'], rim: ['#F8FAFD', '#E4E8F0', '#CBD2E1'],
+    shade: '76,79,105', shadow: '120,128,152',
+    btn: ['#D8DDE8', '#DCE1EB'], btnRim: ['#F0F3F8', '#CBD2E1', '#B4BDD0'],
+    btnShade: '70,74,100', btnShadow: '110,118,145',
+    chip: ['#EFF2F8', '#F3F6FA'], chipRim: ['#F8FAFD', '#E4E8F0'],
+    field: '#E8ECF4', track: '#E1E6EF', sw: '#E3E7F0',
+    txt: '#4C4F69', txtRgb: '76,79,105', accent: '#8B6BC4', icon: '#65578A', ink: '40,42,58',
+    hi: '255,255,255', txtSh: 'rgba(255,255,255,.45)',
+    ok: '#2E7A4C', warn: '#B4582A', err: '#B4322B', onAccent: '#FFFFFF'
+  },
+  frappe: {
+    name: '柔和·灰紫', bg: ['#303446', '#292C3C', '#232634'], sheet: '#292C3C',
+    face: ['#383D50', '#414559'], rim: ['#4E5468', '#3D4255', '#262A38'],
+    shade: '10,12,20', shadow: '8,9,15',
+    btn: ['#3D4255', '#414559'], btnRim: ['#565C72', '#414559', '#2C3040'],
+    btnShade: '8,10,16', btnShadow: '5,6,10',
+    chip: ['#383D50', '#414559'], chipRim: ['#4E5468', '#3A3F52'],
+    field: '#2A2E3D', track: '#262A38', sw: '#3A3F52',
+    txt: '#C6D0F5', txtRgb: '198,208,245', accent: '#CA9EE6', icon: '#C6D0F5', ink: '8,9,14',
+    hi: '110,120,155', txtSh: 'rgba(8,9,14,.45)', dark: true,
+    ok: '#A6D189', warn: '#E5C890', err: '#E78284', onAccent: '#232634'
+  },
+
+};
+
+// 浅色配色的高光 / 状态色默认值；深色配色在自己的 tone 里覆盖
+Object.keys(SOFT_TONES).forEach(k => {
+  const t = SOFT_TONES[k];
+  if (!t.hi) Object.assign(t, {
+    hi: '255,250,246', txtSh: 'rgba(255,250,246,.42)',
+    ok: '#2E7A4C', warn: '#B4582A', err: '#B4322B', onAccent: '#FFFFFF'
+  });
+});
+
+// 老设置里存的是旧 id（peach / lilac），映射到新色名，别让老用户掉回默认
+const SOFT_TONE_ALIAS = { peach: 'rose', lilac: 'mauve' };
+function softToneKey() {
+  const k = thGet('softTone');
+  return SOFT_TONES[k] ? k : (SOFT_TONE_ALIAS[k] || 'rose');
+}
 const TH = {
   themeMode: ['icar.themeMode', 'custom'],   // custom 自定义 / neu 新拟态
   neuLevel:  ['icar.neuLevel', 'strong'],    // 拟态强度 soft / strong / stronger
+  softTone:  ['icar.softTone', 'rose'],      // 柔和主题配色：rose/blue/sage/mauve/oat/slate/mocha/latte/frappe
   bgBlur:    ['icar.bgBlur', '0'],
   bgDim:     ['icar.bgDim', '0'],
   cardStyle: ['icar.cardStyle', 'glass'],
@@ -2535,7 +2770,10 @@ function applyTheme() {
   const root = document.documentElement;
   const mode = thGet('themeMode');
   const neu = mode === 'neu';
+  const soft = mode === 'soft';
+  const softTone = soft ? (SOFT_TONES[softToneKey()] || SOFT_TONES.rose) : null;
   document.body.classList.toggle('neu', neu);
+  document.body.classList.toggle('soft', soft);
   document.body.classList.toggle('lv-soft', neu && thGet('neuLevel') === 'soft');
   document.body.classList.toggle('lv-strong', neu && thGet('neuLevel') === 'strong');
   document.body.classList.toggle('lv-stronger', neu && thGet('neuLevel') === 'stronger');
@@ -2561,6 +2799,8 @@ function applyTheme() {
   const style = thGet('cardStyle');
   document.body.classList.toggle('glass', style !== 'clear');
   document.body.classList.toggle('clear', style === 'clear');
+  // 从新拟态/柔和切回自定义时把底色还原（否则残留上一套的 --bg）
+  if (!neu && !soft) root.style.setProperty('--bg', '#08090D');
 
   const preset = thGet('bgPreset');
   const hasBg = !!thGet('bgImg') || !!preset;
@@ -2581,6 +2821,44 @@ function applyTheme() {
   }
   const dimEl = $('bg-shade');
   if (dimEl) dimEl.style.opacity = neu ? '0' : String(dim / 100);
+
+  if (soft && softTone) {
+    // 柔和：9 套莫兰迪配色共用一套软陶结构，颜色全部写进 --sb-* 变量
+    const t = softTone;
+    const set = (k, v) => root.style.setProperty(k, v);
+    set('--sb-bg-a', t.bg[0]); set('--sb-bg-b', t.bg[1]); set('--sb-bg-c', t.bg[2]);
+    set('--sb-sheet', t.sheet);
+    set('--sb-face-a', t.face[0]); set('--sb-face-b', t.face[1]);
+    set('--sb-rim-a', t.rim[0]); set('--sb-rim-b', t.rim[1]); set('--sb-rim-c', t.rim[2]);
+    set('--sb-shade', t.shade); set('--sb-shadow', t.shadow);
+    set('--sb-btn-a', t.btn[0]); set('--sb-btn-b', t.btn[1]);
+    set('--sb-btn-rim-a', t.btnRim[0]); set('--sb-btn-rim-b', t.btnRim[1]); set('--sb-btn-rim-c', t.btnRim[2]);
+    set('--sb-btn-shade', t.btnShade); set('--sb-btn-shadow', t.btnShadow);
+    set('--sb-chip-a', t.chip[0]); set('--sb-chip-b', t.chip[1]);
+    set('--sb-chip-rim-a', t.chipRim[0]); set('--sb-chip-rim-b', t.chipRim[1]);
+    set('--sb-field', t.field); set('--sb-track', t.track); set('--sb-switch', t.sw);
+    set('--sb-txt', t.txt);
+    set('--sb-txt-2', 'rgba(' + t.txtRgb + ',.66)');
+    set('--sb-txt-3', 'rgba(' + t.txtRgb + ',.46)');
+    set('--sb-txt-rgb', t.txtRgb);
+    set('--sb-accent', t.accent); set('--sb-ink', t.ink);
+    set('--sb-hi', t.hi); set('--sb-txt-sh', t.txtSh);
+    set('--sb-ok', t.ok); set('--sb-warn', t.warn); set('--sb-err', t.err);
+    set('--sb-on-accent', t.onAccent);
+    // 普通变量也跟上，免得没写 soft 规则的部件还是深色字
+    set('--card-rgb', t.txtRgb);
+    set('--card', t.chip[0]);
+    set('--card-b', 'rgba(' + t.txtRgb + ',.12)');
+    set('--txt', t.txt);
+    set('--txt-2', 'rgba(' + t.txtRgb + ',.66)');
+    set('--txt-3', 'rgba(' + t.txtRgb + ',.46)');
+    set('--icon', t.icon);
+    set('--sh', '0');
+    set('--bg', t.bg[1]);
+    set('--r', '26px');
+    set('--accent', t.accent);
+    set('--accent-2', t.accent);
+  }
 
   if (neu) {
     // 浅色底板：卡片与页面同族色，全靠白高光 + 蓝灰暗影分层次
@@ -2613,6 +2891,12 @@ function syncThemeUI() {
   const lvRow = $('neu-level'), note = $('neu-note');
   if (lvRow) lvRow.style.display = mode === 'neu' ? '' : 'none';
   if (note) note.style.display = mode === 'neu' ? '' : 'none';
+  const softRow = $('soft-tone-row');
+  if (softRow) softRow.style.display = mode === 'soft' ? '' : 'none';
+  const toneNow = softToneKey();
+  document.querySelectorAll('.tone-sw[data-soft-tone]').forEach(el => {
+    el.classList.toggle('on', el.dataset.softTone === toneNow);
+  });
   $('sw-card').style.background = thGet('cardColor');
   $('sw-text').style.background = thGet('txtColor');
   $('sw-icon').style.background = thGet('iconColor');
@@ -2788,7 +3072,8 @@ function bindTheme() {
       thSet('themeMode', c.dataset.themeMode);
       applyTheme();
       syncThemeUI();
-      toast(c.dataset.themeMode === 'neu' ? '已切到新拟态' : '已切回自定义', 'ok');
+      const m = c.dataset.themeMode;
+      toast(m === 'neu' ? '已切到新拟态' : (m === 'soft' ? '已切到柔和' : '已切回自定义'), 'ok');
     });
   });
   // 新拟态强度：柔和 / 增强 / 更强
@@ -2797,6 +3082,16 @@ function bindTheme() {
       thSet('neuLevel', c.dataset.neulv);
       applyTheme();
       syncThemeUI();
+    });
+  });
+  // 柔和配色：一排色丸，点哪个切哪套
+  document.querySelectorAll('.tone-sw[data-soft-tone]').forEach(el => {
+    el.addEventListener('click', () => {
+      thSet('softTone', el.dataset.softTone);
+      applyTheme();
+      syncThemeUI();
+      const t = SOFT_TONES[el.dataset.softTone];
+      toast('柔和配色：' + (t ? t.name.replace('柔和·', '') : el.dataset.softTone), 'ok');
     });
   });
 
@@ -2844,6 +3139,8 @@ applyTheme();
   bindCards();
   bindRaw();
   bindPin();
+  bindName();
+  bindCarSwitch();
   bindTank();
   bindRefresh();
   bindSettings();

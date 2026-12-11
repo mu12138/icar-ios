@@ -29,6 +29,10 @@
   </div>
 
   <div class="carname" id="car-name">逸动 PLUS</div>
+<div class="car-pop" id="car-pop">
+  <div class="cp-list" id="car-pop-list"></div>
+</div>
+
   <div class="carsub">
     <span class="chip" id="chip-lock">读取中…</span>
     <span class="chip" id="chip-online">在线</span>
@@ -314,6 +318,10 @@
     <!-- ===== 二级：车辆设置 ===== -->
     <div class="set-panel" data-panel="car">
       <div class="set-list">
+        <div class="set-row" id="row-name">
+          <div class="set-txt"><b>车辆名称</b><span id="name-sub">默认用车型名</span></div>
+          <span class="go">修改</span>
+        </div>
         <div class="set-row" id="row-pin">
           <div class="set-txt"><b>控车码</b><span id="pin-state">未设置，部分车型下发指令需要</span></div>
           <span class="go">设置</span>
@@ -431,6 +439,21 @@
   </div>
 </div>
 
+<div class="sheet" id="name-sheet">
+  <div class="sheet-hd">
+    <span>车辆名称</span>
+    <span class="sheet-x" id="name-x">关闭</span>
+  </div>
+  <div class="sheet-bd">
+    <div class="set-hd">只在本机显示，不改服务器上的名称</div>
+    <input class="gate-input" id="name-input" type="text" maxlength="16" placeholder="例如 小白">
+    <div class="th-btns" style="margin-top:14px">
+      <button class="th-btn primary" id="name-save">保存</button>
+      <button class="th-btn" id="name-reset">恢复车型名</button>
+    </div>
+  </div>
+</div>
+
 <div class="sheet" id="pin-sheet">
   <div class="sheet-hd">
     <span>控车码</span>
@@ -475,10 +498,11 @@
   <div class="sheet-bd">
     <div class="set-hd">外观主题</div>
     <div class="th-row stack">
-      <div><span class="lb">主题</span><span class="sub">新拟态是整套浅色皮肤，只留强调色与强度可调</span></div>
+      <div><span class="lb">主题</span><span class="sub">新拟态、柔和都是整套皮肤，只留强调色 / 配色可调</span></div>
       <div class="chip-row">
         <div class="chip" data-theme-mode="custom">自定义</div>
         <div class="chip" data-theme-mode="neu">新拟态</div>
+        <div class="chip" data-theme-mode="soft">柔和</div>
       </div>
     </div>
     <div class="th-row stack" id="neu-level" style="display:none">
@@ -490,6 +514,20 @@
       </div>
     </div>
     <div class="th-note" id="neu-note" style="display:none">新拟态：浅色底板，元素靠双向阴影浮起/按下；背景图与卡片细项在它下面不起作用。</div>
+    <div class="th-row" id="soft-tone-row" style="display:none">
+      <div><span class="lb">柔和配色</span></div>
+      <div class="th-right" style="gap:8px">
+        <i class="tone-sw" data-soft-tone="rose"  style="--tc:#B3948F" title="豆沙"></i>
+        <i class="tone-sw" data-soft-tone="blue"  style="--tc:#90A2B2" title="雾霾蓝"></i>
+        <i class="tone-sw" data-soft-tone="sage"  style="--tc:#9CB091" title="鼠尾草"></i>
+        <i class="tone-sw" data-soft-tone="mauve" style="--tc:#B091AF" title="藕荷"></i>
+        <i class="tone-sw" data-soft-tone="oat"   style="--tc:#ADA494" title="燕麦"></i>
+        <i class="tone-sw" data-soft-tone="slate" style="--tc:#91B0AF" title="灰青"></i>
+        <i class="tone-sw" data-soft-tone="mocha" style="--tc:#A38E80" title="灰咖"></i>
+        <i class="tone-sw" data-soft-tone="latte" style="--tc:#A79BC4" title="拿铁"></i>
+        <i class="tone-sw" data-soft-tone="frappe" style="--tc:#7C7694" title="灰紫"></i>
+      </div>
+    </div>
 
     <div id="custom-group">
     <div class="set-hd">默认主题</div>
