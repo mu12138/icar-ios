@@ -1,25 +1,31 @@
-# 交接：岁岁长安 · iOS 原生版
+# 交接：岁岁长安 · iOS 原生版（2026-12-11）
 
-> 新会话接手先读这篇，再读同目录 `AGENTS.md`（更细的约定）。读完就能干活，不用问上下文。
+> 新会话先读这篇，再读同目录 `AGENTS.md`。读完就能干活，不用问上下文。
 
 ---
 
 ## 1. 一句话
 
-iOS 客户端是个**原生壳**：界面直接用安卓那套网页（`iCar/WebUI`，WKWebView 加载本地 HTTP 服务），
-Swift 只负责数据与系统能力（`NativeBridge` 实现安卓 `Native.*` 那 38 个桥方法）。
-所以两端 UI 天然一致，**iOS 的网页是独立分支，不再从安卓同步**。
+iOS 客户端是个**原生壳**：界面直接用安卓那套网页（`iCar/WebUI`，WKWebView 加载本机 HTTP 服务，
+端口 17822），Swift 只负责数据与系统能力（`NativeBridge` 实现安卓 `Native.*` 的桥方法）。
+两端 UI 天然一致，但 **iOS 的网页是独立分支**，安卓改动靠手动挑过来。
 
-## 2. 当前状态（2026-11-25）
+## 2. 当前状态
 
 | 项 | 值 |
 |---|---|
 | 版本 | **1.5 (28)**（`project.yml` 四个字段一起改，脚本会自动改） |
-| 仓库 | `https://github.com/mu12138/icar-ios`（main，公开） |
-| 出包落点 | `/1000/AI/icar-mod/分享/`、夸克「iOS 测试版」、「我的分享/iOS控车（先下载后解压）」 |
-| 更新/公告源 | 仓库里的 `update/version.json`（iOS 专用，与安卓 `icar-update` 隔离）；**仓库必须公开**，私有会让 raw 404 |
-| 线上推送内容 | `code=24 / version=1.1 / url=https://pan.quark.cn/s/99af162ad542`（与安卓同一个网盘链接） |
-| 安装方式 | Sideloadly + 免费 Apple ID（7 天重签）；**企业签不稳，别用** |
+| 仓库 | `https://github.com/mu12138/icar-ios`（main，**必须公开**，见 §7） |
+| 出包落点 | `/1000/AI/icar-mod/分享/`、夸克「iOS 测试版」（ipa）、「我的分享/iOS控车（先下载后解压）」（zip） |
+| 更新/公告源 | 仓库 `update/version.json`（iOS 专用，与安卓 `icar-update` 隔离） |
+| 线上推送 | `code=28 / version=1.5`，note=「增加了新拟态主题和空调调温」；notice=防倒卖公告（跳作者抖音） |
+| 安装方式 | Sideloadly + 免费 Apple ID（7 天重签）；企业签不稳，别用 |
+
+本版新加的（相对 1.2）：
+- **设置页四分类**（外观与首页 / 车辆设置 / 操作与反馈 / 关于与支持）+ 二级页「‹ 返回」
+- **空调**：设定温度 18–32℃ 步进、开启时带 `temperature` 下发；修「已关闭时点关闭被拦」
+- **新拟态主题**：外观面板切「自定义 / 新拟态」，三档强度，整套浅色皮肤（卡片浮起、控件凹陷）
+- **360 照片**：`__img?u=` 本机代理 + ATS `NSAllowsArbitraryLoadsInWebContent`，失败自动直连、再失败显示「加载失败·域名」
 
 ## 3. 目录
 
@@ -27,91 +33,106 @@ Swift 只负责数据与系统能力（`NativeBridge` 实现安卓 `Native.*` �
 /1000/AI/icar-mod/ios-native          ← fnOS：我的文件/AI/icar-mod/ios-native
 ├─ iCar/
 │  ├─ WebUI/            网页界面（index.html / css / js / bg / img / xm / textures / 3D 缩略图）
-│  ├─ CarWeb/3D/        3D 车模 glb（25M，网页通过本地服务按 /3D/xxx.glb 取）
-│  ├─ NativeBridge.swift  JS 桥：38 个方法 + 车况 JSON 组装 + 背景图选择 + 地图跳转
+│  ├─ CarWeb/3D/        3D 车模 glb（25M，网页经本机服务按 /3D/xxx.glb 取）
+│  ├─ NativeBridge.swift JS 桥（38+ 方法：车况 JSON、空调温度、照片、轨迹、地图、更新检查）
 │  ├─ WebUIView.swift    WKWebView 容器：加载/重试/崩溃恢复/安全区/键盘
-│  ├─ CarWebServer.swift 本机 HTTP 服务：端口 17822 优先，分块流式发大文件
-│  ├─ ChangAnAPI.swift   登录/车况/下发指令/轮询（含 RSA-OAEP 加密）
-│  ├─ API+Features.swift 轨迹/操作记录/定位/360 照片/开放平台空调
+│  ├─ CarWebServer.swift 本机 HTTP 服务：端口 17822 优先；含 `__bg.jpg`、`__img?u=` 图片代理（URLSession+NSCache）
+│  ├─ ChangAnAPI.swift   登录/车况/下发指令/轮询（RSA-OAEP）
+│  ├─ API+Features.swift 轨迹/记录/定位/360 照片/开放平台空调（openExec 带温度）
 │  ├─ Hardening.swift    调试器·越狱探测 + 网页资源 SHA-256 自检
 │  ├─ WebHashes.swift    构建时生成，别手改
-│  ├─ DebugLog.swift     日志落 Documents/bridge.log
-│  ├─ Keychain.swift / RSACrypto.swift / RootView.swift / iCarApp.swift
-│  └─ Assets.xcassets    AppIcon（安卓同款白车侧影，1024 已压黑）
+│  ├─ DebugLog.swift     日志落 Documents/bridge.log（调用方式 `DebugLog.shared.add(...)`）
+│  └─ Assets.xcassets
 ├─ update/version.json  iOS 更新/公告源
 ├─ scripts/gen-web-hashes.py
 ├─ release-ios.sh   publish-ios.sh   push-update.sh   push-notice.sh
-└─ project.yml   AGENTS.md   README.md（更新记录）
+├─ project.yml   AGENTS.md   HANDOFF.md（本文）   README.md（更新记录）
 ```
 
 ## 4. 架构要点
 
 - **桥两条通道**：同步（`state/kvGet/version/pinCode/accepted…`）走 `prompt("icar:{…}")` 当场返回；
-  异步（`status/exec/trips/photos…`）走 `messageHandlers.icar` + `window.__cb(id, ok, msg)` 回调。
-- 网页启动脚本 `NativeBridge.shimJS` 注入 `window.Native`（atDocumentStart）。
-- 车况 JSON 按安卓 `Ui.statusJson()` 逐字段搬（油量三档/门窗灯/胎压/转速归一）。
-- 网页请求 `__bg.jpg` 由本地服务读 `Documents/bg.jpg`（自定义背景）。
-- 安全区：`didFinish` 时把 `--sat/--sab` 写进页面，顶栏不压状态栏。
-- 加固：网页 5 个关键文件哈希对不上 → 界面照常、控车指令返回「执行失败，请稍后重试」。
+  异步（`status/exec/trips/photos/air…`）走 `messageHandlers.icar` + `window.__cb(id, ok, msg)` 回调。
+- **空调**只走开放平台：`Native.air(temp)` → `openExec("openAir", temperature:)`，
+  `mapArgsJson` 为 `{"temperature":"24"}`；关闭传 `{}`。温度存在网页 `icar.acTemp`（18–32）。
+- **照片**：列表走 `/appserver/api/file/getMediaFilesByUserIdAndCarId`；图片统一走本机
+  `__img?u=<百分号编码原地址>` 代理（WKWebView 受 ATS 限制，直连 CDN 会空图）。
+- **主题**：`applyTheme()` 读 `icar.themeMode`（custom / neu）；新拟态下 `body.neu` + 固定浅色变量，
+  自定义项由 CSS `body.neu #custom-group{display:none}` 收起，强调色仍可调。
+- **安全区**：`didFinish` 把 `--sat/--sab` 写进页面。
+- **加固**：网页 5 个关键文件哈希对不上 → 界面照常、控车指令返回「执行失败，请稍后重试」。
 
-## 5. 发布（用户定的固定流程，顺序别换）
+## 5. 发布（顺序别换）
 
 ```bash
 cd /1000/AI/icar-mod/ios-native
-./publish-ios.sh 1.2      # 一条龙：出包 → 压 zip → 上传夸克 → 推更新提示 → 校验两个源
+./release-ios.sh 1.6           # 1) 出包：升版本四字段 → commit&push → 等 Actions → 下载 ipa 到 分享/ 与夸克「iOS 测试版」
+# 2) 压 zip 并传到夸克「我的分享/iOS控车（先下载后解压）」
+./push-update.sh 1.6 29 https://pan.quark.cn/s/99af162ad542 "更新说明一句话"
+# 3) 校验 raw + jsDelivr
 ```
 
-拆开是：
-
-1. `./release-ios.sh <版本>`：升版本四个字段 → commit&push → 等 GitHub Actions（macos-15）→
-   下载 ipa 到 `分享/` 与夸克「iOS 测试版」→ 发 GitHub Release（资产固定 `iCar-unsigned.ipa`）
-2. 压 `岁岁长安-iOS原生-v<版本>.zip`
-3. 拷到 `/1000-1-e8adecdf/我的分享/iOS控车（先下载后解压）/`，`chown 1001:1001`
-4. `./push-update.sh <版本> <build> https://pan.quark.cn/s/99af162ad542 "点「去下载」到网盘拿压缩包（长按压缩包下载后解压）"`
-5. 校验 raw / jsDelivr 两个源
-
-只发公告：`./push-notice.sh "文字" [链接] [按钮文字]`（更新条和公告条可同时存在）。
+- `publish-ios.sh <版本>` 是「出包+压缩+上传+推送+校验」一条龙，但它会**重新出包并把 build +1**；
+  已经出好包时别用它，照上面手动走。
+- 只发公告：`./push-notice.sh "文字" [链接] [按钮文字]`（与更新条独立，可同时存在）。
+  公告按**文字内容**去重（`icar.noticeSeen`），改字才会再弹。
+- 夸克上传只在用户明确说「传夸克/上传」时做。
 
 ## 6. 已知限制 / 待办
 
-1. **长安服务端故障**：定位（`/appserver/api/cardata/getCarLocation`）和 360 照片列表
-   （`/appserver/api/file/getMediaFilesByUserIdAndCarId`）返回 500「内部服务器错误」，用户其他软件也一样。
-   → 等官方恢复后再验；客户端已做「拿不到就保留上次照片」。
-2. **小组件**：技术上可做（WidgetKit + App Group），但 **App Group 需要付费开发者账号**；
-   免费 ID 重签下小组件读不到数据。等用户决定是否买 $99/年账号再做。
-3. **更新提示**：`url` 指向夸克分享页；raw 源约 5 分钟缓存，jsDelivr 推送时自动清。
-4. **分享版**：保留捐赠二维码与作者抖音入口（用户明确要求，不做去物料处理）。
-5. 网页是 iOS 独立 fork：要安卓的新功能得手动挑；改 UI 只动 `iCar/WebUI`。
+1. **桌面小组件**：要 App Group（付费账号）。官方「长安控车」的做法已分析在
+   `docs/长安控车-小组件实现分析.md`（WidgetKit + 共享 UserDefaults 快照 + AppIntent，30+ 按钮）。
+2. **近场取车机行车记录仪**：官方 App 的包不在手上，协议未知。需要官方 ipa 或车上抓一次包
+   （连车机热点 → 局域网 HTTP 或云端媒体服务）。iOS 侧本地网络权限免费可用；自动连热点要付费能力。
+3. **与安卓的差距**（安卓已到 7.9/8.0 线）：柔和/霓虹主题、天气主题（`skybg.js`）、行车记录仪、
+   车模透明、桌面小组件、卡片点按切换等，按用户点名「挑功能」搬。
+4. **状态栏颜色**：新拟态是浅底，iOS 状态栏文字色暂未跟随（桥里没有对应方法，需要时再加）。
+5. 分享版保留捐赠二维码与作者抖音入口（用户明确要求，不做去物料处理）。
 
 ## 7. 踩过的坑（别再踩）
 
+- **`icar-ios` 必须公开**：App 匿名拉 `raw.githubusercontent.com/.../update/version.json`，
+  仓库私有 → 404 → 更新条和公告静默失效（12-02~12-04 就丢过两天）。仓库里没有密钥/证书。
+- **`note` 与 `notice` 别写同一句**：会同时弹两条一样的（更新条 + 公告条）。
 - 改完 `iCar/WebUI` 里任何文件，**必须** `python3 scripts/gen-web-hashes.py`，否则 App 判定资源被改 → 控车失败。
   只改 `bg/` 图片不影响（不在哈希表里）。
+- **WKWebView 里网页内容不受 `NSAllowsArbitraryLoads` 约束**，要单独开 `NSAllowsArbitraryLoadsInWebContent`；
+  远程图片一律走本机代理更稳。
+- `DebugLog` 是单例，写日志用 `DebugLog.shared.add(...)`（不是 `DebugLog.log`）。
 - POST 不要自动带 `token=…` 表单：安卓这些接口是空 body，多余 body 会让服务端 500。
 - 地图 URL 里的中文必须百分号转义，否则 `URL(string:)` 返回 nil（点了没反应）。
 - `LSApplicationQueriesSchemes` 不加（iosamap/baidumap/maps），`canOpenURL` 永远 false。
-- 端口随机会导致页面 localStorage 失效 → 现在固定 17822，占用才回退。
-- `git push` 走 HTTPS 经常 GnuTLS/连接失败，脚本已重试；真失败就再跑一次。
+- 端口随机会导致页面 localStorage 失效 → 固定 17822，占用才回退。
+- **git push 走 HTTPS 常 GnuTLS/连不上**：用 `git -c http.version=HTTP/1.1 push`，一次就过；SSH 没配公钥。
 - 版本号四个字段必须一起改（`MARKETING_VERSION` / `CURRENT_PROJECT_VERSION` / `CFBundleShortVersionString` / `CFBundleVersion`）。
 - `update/**`、`*.md`、`*.sh` 的提交不触发重新编译（workflow `paths-ignore`）。
+- 二级弹层滚不动：`.sheet-bd` 必须 `min-height:0`，否则 flex 子项按内容撑高、手势穿到主页。
 
 ## 8. 常用命令
 
 ```bash
 cd /1000/AI/icar-mod/ios-native
-./release-ios.sh 1.2          # 只出包
-./publish-ios.sh 1.2          # 出包 + 压缩 + 夸克 + 推提示 + 校验
-./push-update.sh 1.2 25 <url> # 只推更新提示
-./push-notice.sh "公告" [url]  # 只发公告
+./release-ios.sh 1.6            # 出包
+./push-update.sh 1.6 29 <url>   # 只推更新提示
+./push-notice.sh "公告" [url]    # 只发公告
 python3 scripts/gen-web-hashes.py
-gh run list --limit 3         # 看 CI
+gh run list --limit 3           # 看 CI
+gh api -X PATCH repos/mu12138/icar-ios -f visibility=public   # 万一又变私有
 ```
 
-日志：手机 文件 App → 岁岁长安 → `bridge.log`（每次网络请求 + 桥调用）。
+日志：手机 文件 App → 岁岁长安 → `bridge.log`（每次网络请求 + 桥调用 + 照片列表/代理失败原因）。
 
-## 9. 跟用户沟通的约定
+## 9. Scriptable 版（`/1000/AI/icar-mod/ios/`，另一条腿）
+
+- 现状 **v1.8**：登录输入改原生弹窗，读值三重兜底（`TextField.text` → `textFieldValue` → `textFields[0].text`），
+  读不到退剪贴板；菜单里带「输入框自检」；16 份脚本副本内容一致，靠文件名映射指令。
+- 新增 Scriptable 后**不要用 Alert 文本框收输入**（新版读不回值）；WebView 也不行
+  （`present()` 不带值、`completion` 只对 `evaluateJavaScript` 生效）。
+- 包：`ios/iCar-脚本包-v1.8.zip`（只含 `scripts/`，不再带单文件）；说明 `ios/使用说明-Scriptable版.md`。
+
+## 10. 跟用户沟通的约定
 
 - 回答短，先结论再证据；步骤一条一条列。
-- 交付物给完整路径 + fnOS 位置；改完必须升版本号并写更新记录。
-- 真机/车辆验证由用户做；不要替他点手机上的确认。
-- 只有用户明确说「推送」才发更新/公告；默认静默。
+- 交付物给完整路径 + fnOS 位置；改完必须升版本号并写更新记录（`README.md` 的「更新记录」）。
+- 真机/车辆验证由用户做；不要替他点手机上的确认，不要自动删除手机上的东西。
+- 只有用户明确说「推送/发公告」才推，默认静默。
