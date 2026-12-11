@@ -19,6 +19,15 @@ SwiftUI 写的车控 App，界面用 iOS 原生毛玻璃材质（`.ultraThinMate
 
 ## 更新记录
 
+### v1.6 (29)
+- **最低系统降到 iOS 16.0**（原来写死 iOS 17.0，iOS 16 的机器在 Sideloadly 签名那一步就被拒）：
+  - `project.yml` 的 `deploymentTarget.iOS` 改 `16.0`，生成的 Info.plist `MinimumOSVersion` 随之变 16.0；
+  - 原生侧确认无 iOS 17 专属调用（全项目无 `#available(iOS 17`、无 SwiftUI 新 API、无 `viewIsAppearing`/
+    `registerForTraitChanges`/`isInspectable`），`WebUI` 也没有 iOS 16 WebKit 不支持的 CSS/JS 特性，
+    所以不是只改个数字硬降——16.0 编译与运行都成立；
+  - 以后要引用 iOS 17+ API，必须包 `if #available(iOS 17, *)`，否则 iOS 16 设备会崩（已写进 HANDOFF §7）。
+- 功能与 v1.5 完全一致，只是系统下限变了；iOS 17/18 机器装同一个包即可，不需要分版本。
+
 ### v1.5 (28)
 - **空调改了（对齐安卓 7.8 的空调改动）**：
   - 卡片中间改成「设定温度」，两侧 − / ＋ 在 18–32℃ 之间调，记住上次设定（`icar.acTemp`）；
@@ -277,6 +286,8 @@ Actions → 最新一次运行 → Artifacts → iCar-unsigned-ipa
 下载得到一个 `iCar-unsigned.ipa`（**未签名**，还不能装）。
 
 ### 3. 自签名安装
+
+**系统要求：iOS 16.0 及以上**（v1.6 起；v1.5 及更早要求 iOS 17.0，iOS 16 的机器装不上）。
 
 用电脑上的 **Sideloadly**（Windows/Mac 都有，免费）：
 
