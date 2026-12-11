@@ -361,8 +361,9 @@ final class NativeBridge: NSObject {
         o["fuelServer"] = max(0, min(100, reported))
         o["fuelLocal"] = fuelLocal
         o["fuelLiter"] = fuelL > 0 ? fuelL : 0
-        let useLocal = (kvValue("icar.dataSource").isEmpty ? "local" : kvValue("icar.dataSource")) != "server"
-        o["fuel"] = useLocal ? fuelLocal : max(0, min(100, reported))
+        // 口径与安卓 7.9.7+ 一致：fuelLeftover÷油箱 优先，没有才用 remainingFuel；
+        // 设置里的「数据来源」已删除，不再按它切
+        o["fuel"] = fuelLocal
 
         o["range"] = intVal(d, "remainedOilMile")
         o["odo"] = num(d, "totalOdometer")
@@ -376,15 +377,50 @@ final class NativeBridge: NSObject {
             && intVal(d, "leftRearDoorLock") == 0 && intVal(d, "rightRearDoorLock") == 0
         o["locked"] = locked
 
-        if let air = d["air"] as? [String: Any] {
-            o["acOn"] = strVal(air, "status") == "1"
-            o["acTemp"] = strVal(air, "temperature", "26")
-            o["acWind"] = strVal(air, "wind", "0")
-        } else {
-            o["acOn"] = false
-            o["acTemp"] = "26"
-            o["acWind"] = "0"
+        // 空调开关口径与安卓 7.9.15+（长安控车 3.1.3）一致：
+        // air.status → d.airStatus → 风量(wind/windLevel/fanSpeed)>0，依次兜底；
+        // 以前只看 air.status，车端不给 status 时会误判成「已关闭」。
+        let air = d["air"] as? [String: Any]
+        func airNum(_ keys: String...) -> Double {
+            guard let air = air else { return 0 }
+            for k in keys {
+                if let n = air[k] as? NSNumber { return n.doubleValue }
+                if let x = air[k] as? String, let v = Double(x) { return v }
+            }
+            return 0
         }
+        var windNow: Double = -1
+        if air != nil { windNow = airNum("wind", "windLevel", "fanSpeed") }
+        if windNow > 20 { windNow = -1 }           // 风量只有 0~8 档，大数都是占位值
+        var hasAirStatus = false
+        var hasTopStatus = false
+        if let a = air, let v = a["status"], !(v is NSNull) { hasAirStatus = true }
+        if let v = d["airStatus"], !(v is NSNull) { hasTopStatus = true }
+        let acOn: Bool
+        let acSource: String
+        if hasAirStatus {
+            acOn = airNum("status") == 1
+            acSource = "air.status"
+        } else if hasTopStatus {
+            acOn = intVal(d, "airStatus") == 1
+            acSource = "airStatus"
+        } else if windNow >= 0 {
+            acOn = windNow > 0
+            acSource = "air.wind"
+        } else {
+            acOn = false
+            acSource = "无"
+        }
+        o["acOn"] = acOn
+        var acTemp = strVal(d, "airConditioningSetTemperature", "")
+        let airDict: [String: Any] = air ?? [:]
+        if acTemp.isEmpty || acTemp == "0" { acTemp = strVal(airDict, "temperature", "26") }
+        o["acTemp"] = acTemp
+        o["acWind"] = (!acOn || windNow < 0) ? "0" : String(Int(windNow.rounded()))
+        // 诊断用：判定依据的原值，前端「更多」里能看到
+        var airRaw = air.map { String(describing: $0) } ?? "无"
+        if airRaw.count > 160 { airRaw = String(airRaw.prefix(160)) + "…" }
+        o["acDebug"] = "air=\(airRaw) | 判定依据=\(acSource) | airStatus=\(hasTopStatus ? String(intVal(d, "airStatus")) : "无") | windPower=\(strVal(d, "windPower", ""))"
 
         let tt = strVal(d, "terminalTime")
         o["time"] = tt.count >= 16 ? Self.slice(tt, 11, 16) : "--"

@@ -19,6 +19,27 @@ SwiftUI 写的车控 App，界面用 iOS 原生毛玻璃材质（`.ultraThinMate
 
 ## 更新记录
 
+### v1.7 (30)
+- **取数口径与安卓 7.9.39（长安控车 3.1.3）对齐**：
+  - 删掉「数据来源」（服务器 / 本地计算 / 车端升数）和「数据校验」两个设置项，
+    网页里 `dataSource / fuelRows / rangeRows / runCheck / useSource` 整块移除；
+  - 油量：`fuelLeftover`（升）÷ 油箱容量，车端没给升数才回落 `remainingFuel` 百分比；
+    **默认显示升数**，点油量卡切百分比；
+  - 续航：直接用车端 `remainedOilMile`，不再本地按油耗估算；
+  - 本次里程 / 本次油耗：车端 `igniteCumulativeMileage` / `igniteCumulativeOil` 优先，
+    没给或给 25.5（车端除零兜底假值）时退回最近一条行程记录，再没有就显示 `--`；
+  - 「更多」面板里不再挂「· 本地 / · 车端升数」这类来源标记。
+- **空调开关判定**（对齐安卓 7.9.15）：`air.status` → 车况顶层 `airStatus` → 风量
+  （`wind` / `windLevel` / `fanSpeed` 任一 >0）依次兜底，拿不到风量才判关；
+  风量档位也用同一个实际值；「更多」里带 `acDebug` 判定依据，方便反馈对不上的车。
+- **定位换官方新网关**（对齐安卓 7.9.7）：`POST /appserver/api/cardata/getCarLocation(AMap)`
+  → `GET m.iov /app2/api/car/location?mapType=GCJ02`，返回 `address/city` 填地址、补 `heading`；
+  以前字段名和坐标口径都跟官方不同，界面常显示「未知位置」。
+- **亮屏 45 秒对一次车况**（对齐安卓 7.9.15）：页面可见且没有待回执指令时，最多 45 秒
+  补一次车况，被别人/车机改过的空调、车门状态会自己纠回来；退后台立刻停。
+- 新增无头自检 `scripts/check-web.js`：假 Native 桥 + 无头 chromium 跑首页，
+  查 JS 异常、设置项已删、油量默认升数/点击切百分比、「更多」无来源标记（无手机也能验）。
+
 ### v1.6 (29)
 - **最低系统降到 iOS 16.0**（原来写死 iOS 17.0，iOS 16 的机器在 Sideloadly 签名那一步就被拒）：
   - `project.yml` 的 `deploymentTarget.iOS` 改 `16.0`，生成的 Info.plist `MinimumOSVersion` 随之变 16.0；

@@ -318,18 +318,6 @@
           <div class="set-txt"><b>控车码</b><span id="pin-state">未设置，部分车型下发指令需要</span></div>
           <span class="go">设置</span>
         </div>
-        <div class="set-row col" id="row-ds">
-          <div class="set-txt"><b>数据来源</b><span id="ds-sub">油量、续航用服务器返回的值</span></div>
-          <div class="chip-row">
-            <div class="chip" data-ds="server">服务器</div>
-            <div class="chip" data-ds="local">本地计算</div>
-            <div class="chip" data-ds="liter">车端升数</div>
-          </div>
-        </div>
-        <div class="set-row" id="row-check">
-          <div class="set-txt"><b>数据校验</b><span id="check-sub">拿车上的读数比一比，自动挑对的数据来源</span></div>
-          <span class="go" id="check-btn">校准</span>
-        </div>
         <div class="set-row" id="row-tank">
           <div class="set-txt"><b>油箱容量</b><span id="tank-sub">50 L · 换车型请按实际改</span></div>
           <span class="go" id="tank-btn">修改</span>
@@ -440,28 +428,6 @@
       <button class="th-btn primary" id="tank-save">保存</button>
       <button class="th-btn" id="tank-reset">恢复 50 L</button>
     </div>
-  </div>
-</div>
-
-<div class="sheet" id="check-sheet">
-  <div class="sheet-hd">
-    <span>数据校验</span>
-    <span class="sheet-x" id="check-x">关闭</span>
-  </div>
-  <div class="sheet-bd">
-    <div class="set-hd">填车上仪表或官方 App 显示的读数，我按它比一比哪个来源最接近（填一项也能比）</div>
-    <div class="ck-label">油量</div>
-    <div class="chip-row" id="check-unit">
-      <div class="chip on" data-unit="pct">百分比 %</div>
-      <div class="chip" data-unit="liter">升 L</div>
-    </div>
-    <input class="gate-input" id="check-input" type="number" inputmode="decimal" placeholder="例如 62">
-    <div class="ck-label">续航里程</div>
-    <input class="gate-input" id="check-range" type="number" inputmode="decimal" placeholder="例如 420（单位 km）">
-    <div class="th-btns" style="margin-top:14px">
-      <button class="th-btn primary" id="check-run">开始比对</button>
-    </div>
-    <div id="check-out" class="check-out"></div>
   </div>
 </div>
 

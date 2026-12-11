@@ -729,27 +729,13 @@ const FUEL_UNIT_KEY = 'icar.fuelUnit';
 let lastFuel = 0;
 let lastData = null;
 
-function fuelUnit() { return store.get(FUEL_UNIT_KEY, '%') === 'L' ? 'L' : '%'; }
+function fuelUnit() { return store.get(FUEL_UNIT_KEY, 'L') === '%' ? '%' : 'L'; }
 
-// ---------------- 数据来源：服务器 / 本地计算 / 车端升数 ----------------
-// server = 车端 remainingFuel（百分比，官方 App 用的就是它）
-// local  = fuelLeftover ÷ 油箱容量 × 100（按你填的油箱换算）
-// liter  = 车端 fuelLeftover 直接当油量（不经过油箱换算，显示升）
-const DS_KEY = 'icar.dataSource';
-const DS_LIST = ['server', 'local', 'liter'];
-
-function dataSource() {
-  const v = store.get(DS_KEY, 'server');
-  return DS_LIST.indexOf(v) >= 0 ? v : 'server';
-}
-function setDataSource(v) {
-  store.set(DS_KEY, v);
-  // 选车端升数时先按升数显示（再点一下油量卡就切百分比，百分比按填的油箱算）
-  if (v === 'liter') store.set(FUEL_UNIT_KEY, 'L');
-  if (lastData) renderStatus(lastData);
-  const msg = v === 'local' ? '已改为本地计算' : (v === 'liter' ? '已改为车端升数' : '已改为服务器数据');
-  toast(msg, 'ok');
-}
+// ---------------- 取数口径：与安卓 7.9.39（长安控车 3.1.3）完全一致 ----------------
+// 油量：fuelLeftover（升）÷ 油箱容量；车端没给升数才回落到 remainingFuel 百分比
+// 续航：直接用服务端 remainedOilMile，不再做本地估算
+// 唯一的显示改动：车端除零兜底会返回 25.5，这个值显示成 --（见 renderOil / renderRange）
+const BOGUS_25 = 25.5;
 
 /** 车端升数：fuelLeftover，没给就是 null */
 function carLiter(d) {
@@ -757,42 +743,22 @@ function carLiter(d) {
   return v > 0 ? v : null;
 }
 
-/** 油量（百分比口径）：三个来源都归一到 0-100，界面和组件都按这个走 */
+/** 油量百分比：官方口径，升数÷油箱优先，没有才用服务端百分比 */
 function pickFuel(d) {
-  const ds = dataSource();
-  if (ds === 'liter') {
-    const lit = carLiter(d);
-    if (lit != null) return Math.round(Math.min(100, lit / tankL() * 100));
-  }
-  if (ds === 'local') return (d.fuelLocal != null ? d.fuelLocal : d.fuel);
-  return (d.fuelServer != null ? d.fuelServer : d.fuel);
+  if (!d) return 0;
+  return (d.fuelLocal != null ? d.fuelLocal : d.fuel);
 }
 
-/** 续航：服务器给 remainedOilMile，本地/升数按油量和百公里油耗估算 */
+/** 续航：服务端 remainedOilMile 原值 */
 function pickRange(d) {
-  const ds = dataSource();
-  const server = +d.range || 0;
-  if (ds === 'server') return server;
-  const liters = ds === 'liter' ? (carLiter(d) || pickFuel(d) / 100 * tankL()) : pickFuel(d) / 100 * tankL();
-  const per = +d.fuel100 || 0;
-  // 25.5 是车端除零兜底的假值，算不出可信续航
-  if (liters > 0 && per > 0 && Math.abs(per - 25.5) > 0.05) {
-    return Math.round(liters / per * 100);
-  }
-  return server;
-}
-
-/** 来源标记，显示在详情页数字后面 */
-function dsTag() {
-  const ds = dataSource();
-  return ds === 'liter' ? '车端升数' : (ds === 'local' ? '本地' : '');
+  return +((d && d.range) || 0);
 }
 
 function renderFuel(p) {
   lastFuel = p || 0;
   const u = fuelUnit();
-  // 车端升数模式：升数用车上报的原值（不换算），百分比按你自己填的油箱算
-  const lit = dataSource() === 'liter' ? carLiter(lastData) : null;
+  // 升数用车上报的原值（fuelLeftover），没有就按百分比 × 油箱换算
+  const lit = carLiter(lastData);
   const txt = u === 'L'
     ? (lit != null ? lit : lastFuel / 100 * tankL()).toFixed(1)
     : String(lastFuel);
@@ -840,9 +806,31 @@ function renderOdo(d) {
 const RANGE_MODE_KEY = 'icar.rangeMode';
 function rangeMode() { return store.get(RANGE_MODE_KEY, 'range') === 'trip' ? 'trip' : 'range'; }
 
+/** 假值判定：<=0 或 25.5（车端除零兜底）都不可信 */
+function bogusVal(v) { return !(v > 0) || Math.abs(v - BOGUS_25) < 0.05; }
+function tripValOk(v) { const n = +v; return n > 0 && Math.abs(n - BOGUS_25) >= 0.05; }
+
+/** 本次里程：车端 igniteCumulativeMileage 优先，没给/假值退回最近行程记录 */
+function tripKmValue(d) {
+  const car = +((d && d.tripMileage) || 0);
+  if (!bogusVal(car)) return car;
+  if (tripValOk(tripKmRec)) return +tripKmRec;
+  const rec = tripRec && tripValOk(tripRec.mileage) ? +tripRec.mileage : 0;
+  return rec > 0 ? rec : null;
+}
+
+/** 本次油耗：车端 igniteCumulativeOil 优先，没给/假值退回最近行程记录 */
+function tripOilValue(d) {
+  const car = +((d && d.oilTrip) || 0);
+  if (!bogusVal(car)) return car;
+  const rec = tripOil != null && tripValOk(tripOil) ? +tripOil : 0;
+  return rec > 0 ? rec : null;
+}
+
 function renderRange(d) {
   if (rangeMode() === 'trip') {
-    const km = tripRec ? (+tripRec.mileage || 0) : null;
+    // 与安卓 7.9.39 一致：车端 igniteCumulativeMileage 优先，没给/假值退回最近行程记录
+    const km = tripKmValue(d);
     setText('s-range', `${km == null ? '--' : km.toFixed(1)}<small>km</small>`);
     setText('s-range-k', '本次里程');
   } else {
@@ -867,19 +855,14 @@ function renderOil(d) {
   if (avgMode) {
     // 车端除零兜底固定返回 25.5，是假值，显示成 --（本次油耗不受影响）
     const v = +d.fuel100 || 0;
-    const BOGUS_OIL = 25.5;
-    const bogus = v > 0 && Math.abs(v - BOGUS_OIL) < 0.05;
+    const bogus = v > 0 && Math.abs(v - BOGUS_25) < 0.05;
     setText('s-oil', `${v > 0 && !bogus ? v.toFixed(1) : '--'}<small>L</small>`);
     setText('s-oil-k', '平均油耗');
     return;
   }
-  // 本次油耗优先用最近一条轨迹；轨迹取不到就退回车端的累计字段，保证有数可显示
-  const fromTrip = (tripOil != null && tripOil > 0) ? tripOil : (tripRec ? (+tripRec.oil || 0) : null);
-  const fallback = +d.oilTrip || 0;
-  const v = (fromTrip != null && fromTrip > 0) ? fromTrip : (fallback > 0 ? fallback : null);
-  // 车端给 25.5 同样是除零兜底的假值，这里也显示 --
-  const bogus = v != null && Math.abs(v - 25.5) < 0.05;
-  setText('s-oil', `${v == null || bogus ? '--' : v.toFixed(1)}<small>L</small>`);
+  // 与安卓 7.9.39 一致：车端 igniteCumulativeOil 优先，没给/25.5 假值退回最近行程记录
+  const v = tripOilValue(d);
+  setText('s-oil', `${v == null ? '--' : v.toFixed(1)}<small>L</small>`);
   setText('s-oil-k', '本次油耗');
 }
 
@@ -889,6 +872,7 @@ function renderOil(d) {
 // 传一个月/一年的区间它不一定给数据，所以以前「历史行程有记录、本次却不显示」。
 // 现在先用区间试一次，没结果就逐日往前找（和行程页同一个查法），命中即停。
 let tripOil = null;        // 最近一次行程的油耗（L），null = 没读到
+let tripKmRec = null;      // 最近一次有效行程里程（km）
 let tripRec = null;        // 最近一条轨迹记录（本次里程、行程时间都从它取）
 let tripOilAt = 0;         // 缓存时间
 let tripOilBusy = false;
@@ -906,9 +890,12 @@ function applyTrip(list) {
   const sorted = sortTrips(list);
   const last = sorted[sorted.length - 1] || null;
   if (!last) return false;
-  const withOil = sorted.slice().reverse().find(r => +r.oil > 0);
+  const rev = sorted.slice().reverse();
+  const kmHit = rev.find(r => tripValOk(r.mileage));
+  const oilHit = rev.find(r => tripValOk(r.oil));
   tripRec = last;
-  tripOil = +last.oil > 0 ? +last.oil : (withOil ? +withOil.oil : null);
+  tripKmRec = kmHit ? +kmHit.mileage : null;
+  tripOil = oilHit ? +oilHit.oil : null;
   tripOilAt = Date.now();
   return true;
 }
@@ -938,6 +925,7 @@ async function loadTripOil(force) {
     }
     if (!tripNote) tripNote = TRIP_LOOKBACK + '天内没有行程';
     tripRec = null;
+    tripKmRec = null;
     tripOil = null;
     tripOilAt = Date.now();
   } catch (e) {
@@ -1044,192 +1032,6 @@ function bindTank() {
     if (lastData) renderStatus(lastData);
     toast('已恢复 50 L', 'ok');
   });
-}
-
-// ---------------- 数据校验：拿车上读数反推该用哪个来源 ----------------
-// 用户填他自己确认过的油量 / 续航（仪表盘或官方 App 显示的），
-// 跟各来源的值比差值，最接近的那个就是「在他这台车上算得对」的来源，一键切过去。
-let checkUnit = 'pct';
-
-/** 本地估算续航：升数 ÷ 百公里油耗 × 100，算不出来返回 null */
-function localRangeFrom(liters, d) {
-  const per = +d.fuel100 || 0;
-  // 25.5 是车端除零兜底的假值，算不出可信续航
-  if (!(liters > 0) || !(per > 0) || Math.abs(per - 25.5) < 0.05) return null;
-  return Math.round(liters / per * 100);
-}
-
-/** 油量：三个来源各自的值（pct / liter） */
-function fuelRows(d) {
-  const t = tankL();
-  const serverPct = (d.fuelServer != null ? +d.fuelServer : null);
-  const localPct = (d.fuelLocal != null ? +d.fuelLocal : null);
-  const lit = carLiter(d);
-  return [
-    { key: 'server', name: '服务器', note: '车端 remainingFuel 百分比', pct: serverPct,
-      liter: serverPct != null ? serverPct / 100 * t : null },
-    { key: 'local', name: '本地计算', note: '升数 ÷ 油箱 ' + t + ' L', pct: localPct,
-      liter: localPct != null ? localPct / 100 * t : null },
-    { key: 'liter', name: '车端升数', note: '车端 fuelLeftover 原值', pct: lit != null ? Math.round(lit / t * 100) : null,
-      liter: lit },
-  ];
-}
-
-/** 续航：服务器给多少就是多少，本地两个来源都按升数估 */
-function rangeRows(d) {
-  const t = tankL();
-  const server = +d.range || 0;
-  const litCar = carLiter(d);
-  const litLocal = (d.fuelLocal != null ? +d.fuelLocal : null);
-  return [
-    { key: 'server', name: '服务器', note: '车端 remainedOilMile', km: server > 0 ? server : null },
-    { key: 'local', name: '本地计算', note: '升数 ÷ 百公里油耗', km: litLocal != null ? localRangeFrom(litLocal / 100 * t, d) : null },
-    { key: 'liter', name: '车端升数', note: '升数 ÷ 百公里油耗', km: litCar != null ? localRangeFrom(litCar, d) : null },
-  ];
-}
-
-function checkRowHtml(r, unit, userVal, isBest) {
-  const v = unit === 'km' ? r.km : (unit === 'pct' ? r.pct : r.liter);
-  const suf = unit === 'km' ? ' km' : (unit === 'pct' ? ' %' : ' L');
-  const alt = unit === 'pct'
-    ? (r.liter == null ? '' : ' · ' + r.liter.toFixed(1) + ' L')
-    : (unit === 'km' ? '' : (r.pct == null ? '' : ' · ' + Math.round(r.pct) + ' %'));
-  const val = v == null ? '无数据'
-    : (unit === 'pct' ? Math.round(v) + suf : v.toFixed(1) + suf);
-  const diff = v == null ? null : Math.abs(v - userVal);
-  const diffTxt = diff == null ? '—'
-    : '差 ' + (unit === 'km' ? diff.toFixed(0) + ' km' : (unit === 'pct' ? diff.toFixed(0) + ' %' : diff.toFixed(1) + ' L'));
-  return `<div class="check-item${isBest ? ' best' : ''}">
-    <div class="ci-name"><b>${r.name}${isBest ? ' · 最接近' : ''}</b><span>${r.note}</span></div>
-    <div class="ci-val">${val}<br><small style="color:var(--txt-3)">${diffTxt}${alt}</small></div>
-    <button class="ci-use" data-use="${r.key}">用这个</button>
-  </div>`;
-}
-
-/** 并列时优先车端升数（原值，不经过油箱换算） */
-function pickBest(scored) {
-  if (!scored.length) return null;
-  const sorted = scored.slice().sort((a, b) => a.diff - b.diff);
-  const first = sorted[0];
-  const tie = sorted.filter(x => Math.abs(x.diff - first.diff) < 0.0001).map(x => x.key);
-  if (tie.indexOf('liter') >= 0) return 'liter';
-  return first.key;
-}
-
-function runCheck() {
-  const d = lastData;
-  const box = $('check-out');
-  if (!d) { if (box) box.innerHTML = '<div class="check-empty">还没读到车况，等首页刷新完再来。</div>'; return; }
-
-  const fuelVal = parseFloat($('check-input').value);
-  const rangeVal = parseFloat($('check-range').value);
-  const hasFuel = isFinite(fuelVal);
-  const hasRange = isFinite(rangeVal);
-  if (!hasFuel && !hasRange) { toast('油量或续航，填一项就行', 'err'); return; }
-
-  const fuelLim = checkUnit === 'pct' ? 100 : tankL();
-  if (hasFuel && (fuelVal < 0 || fuelVal > fuelLim)) {
-    toast(checkUnit === 'pct' ? '油量请填 0~100 的百分比' : '油量请填 0~' + tankL() + ' 的升数', 'err');
-    return;
-  }
-  if (hasRange && (rangeVal <= 0 || rangeVal > 2000)) { toast('续航请填 1~2000 的公里数', 'err'); return; }
-
-  // 每个来源的总差值：两个指标各自归一后相加，只有填了的指标才参与
-  const score = {};
-  const fRows = hasFuel ? fuelRows(d) : [];
-  const rRows = hasRange ? rangeRows(d) : [];
-  fRows.forEach(r => {
-    const v = checkUnit === 'pct' ? r.pct : r.liter;
-    if (v == null) return;
-    score[r.key] = (score[r.key] || 0) + Math.abs(v - fuelVal) / (checkUnit === 'pct' ? 100 : tankL());
-  });
-  rRows.forEach(r => {
-    if (r.km == null) return;
-    score[r.key] = (score[r.key] || 0) + Math.abs(r.km - rangeVal) / Math.max(1, rangeVal);
-  });
-  const bestKey = pickBest(Object.keys(score).map(k => ({ key: k, diff: score[k] })));
-
-  let html = '';
-  if (hasFuel) {
-    html += '<div class="ck-sec">油量对比</div>';
-    html += fRows.map(r => checkRowHtml(r, checkUnit, fuelVal, r.key === bestKey)).join('');
-  }
-  if (hasRange) {
-    html += '<div class="ck-sec">续航对比</div>';
-    html += rRows.map(r => checkRowHtml(r, 'km', rangeVal, r.key === bestKey)).join('');
-  }
-  if (bestKey) {
-    const names = { server: '服务器', local: '本地计算', liter: '车端升数' };
-    html += `<div class="check-empty" style="margin-top:6px">综合最接近的是「${names[bestKey]}」，点它那行的「用这个」就切过去。</div>`;
-  }
-  box.innerHTML = html;
-  box.querySelectorAll('.ci-use').forEach(b => {
-    b.addEventListener('click', () => useSource(b.dataset.use));
-  });
-}
-
-function useSource(key) {
-  setDataSource(key);
-  const names = { server: '服务器', local: '本地计算', liter: '车端升数' };
-  toast('已切到「' + (names[key] || key) + '」', 'ok');
-  $('check-sheet').classList.remove('show');
-  if (lastData) renderStatus(lastData);
-}
-
-function bindCheck() {
-  const row = $('row-check');
-  if (!row) return;
-  row.addEventListener('click', () => {
-    const out = $('check-out');
-    if (out) out.innerHTML = '';
-    $('check-sheet').classList.add('show');
-    // 默认把当前显示的值填进去，用户改成实测值即可
-    if (lastData) {
-      const cur = dataSource();
-      const fr = fuelRows(lastData).find(x => x.key === cur);
-      const inp = $('check-input');
-      if (inp && fr) {
-        const v = checkUnit === 'pct' ? fr.pct : fr.liter;
-        if (v != null) inp.value = checkUnit === 'pct' ? String(Math.round(v)) : v.toFixed(1);
-      }
-      const rr = rangeRows(lastData).find(x => x.key === cur);
-      const rInp = $('check-range');
-      if (rInp && rr && rr.km != null) rInp.value = String(Math.round(rr.km));
-    }
-  });
-  $('check-x').addEventListener('click', () => $('check-sheet').classList.remove('show'));
-  $('check-run').addEventListener('click', runCheck);
-  $('check-unit').querySelectorAll('.chip[data-unit]').forEach(c => {
-    c.addEventListener('click', () => {
-      checkUnit = c.dataset.unit;
-      $('check-unit').querySelectorAll('.chip[data-unit]').forEach(x => x.classList.toggle('on', x === c));
-      const inp = $('check-input');
-      if (inp) inp.placeholder = checkUnit === 'pct' ? '例如 62' : '例如 31.5';
-      const out = $('check-out');
-      if (out) out.innerHTML = '';
-    });
-  });
-}
-
-function bindDataSource() {
-  const row = $('row-ds');
-  if (!row) return;
-  const sync = () => {
-    const cur = dataSource();
-    row.querySelectorAll('.chip[data-ds]').forEach(c => {
-      c.classList.toggle('on', c.dataset.ds === cur);
-    });
-    const sub = $('ds-sub');
-    if (sub) sub.textContent = cur === 'local'
-      ? '油量按升数换算，续航按油耗估算'
-      : (cur === 'liter'
-        ? '油量显示车端升数，点油量卡可切百分比（按油箱算）'
-        : '油量、续航用服务器返回的值');
-  };
-  row.querySelectorAll('.chip[data-ds]').forEach(c => {
-    c.addEventListener('click', () => { setDataSource(c.dataset.ds); sync(); });
-  });
-  sync();
 }
 
 function bindPin() {
@@ -1464,6 +1266,14 @@ function startAutoRefresh() {
   const kick = () => { if (Date.now() - lastLoad > 15000) loadStatus(true); };
   document.addEventListener('visibilitychange', () => { if (!document.hidden) kick(); });
   window.addEventListener('focus', kick);
+  // 亮屏时每 45 秒对一次车况（对齐安卓 7.9.15 / 长安控车 3.1.3 的亮屏节奏）：
+  // 被别人或车机改过的空调、车门状态最多 45 秒就纠正；退后台立刻停，不额外唤醒车机
+  setInterval(() => {
+    if (document.hidden) return;
+    if (acState.pending !== null) return;          // 指令还没回执，别打断
+    if (Date.now() - lastLoad < 45000) return;
+    loadStatus(true);
+  }, 15000);
   const tick = () => {
     const s = refreshSec();
     if (s > 0 && !document.hidden && Date.now() - lastLoad > s * 1000) loadStatus(true);
@@ -1670,13 +1480,13 @@ function renderMore(d) {
 
   $('more').innerHTML = `<div class="mcard">
     ${sec('基本')}
-    ${t('剩余油量', (carLiter(d) != null && dataSource() === 'liter'
+    ${t('剩余油量', (carLiter(d) != null
         ? carLiter(d).toFixed(1) + ' L / ' + pickFuel(d) + ' %'
-        : (pickFuel(d) / 100 * tankL()).toFixed(1) + ' L / ' + pickFuel(d) + ' %') + (dsTag() ? ' · ' + dsTag() : ''))}
-    ${t('续航里程', pickRange(d) + ' km' + (dsTag() ? ' · ' + dsTag() : ''))}
+        : (pickFuel(d) / 100 * tankL()).toFixed(1) + ' L / ' + pickFuel(d) + ' %'))}
+    ${t('续航里程', pickRange(d) + ' km')}
     ${t('总里程', Math.round(d.odo) + ' km')}
     ${t('小计里程', tripKm(d).toFixed(1) + ' km')}
-    ${t('本次里程', tripRec ? (+tripRec.mileage || 0).toFixed(1) + ' km' : '--')}
+    ${t('本次里程', tripKmValue(d) == null ? '--' : tripKmValue(d).toFixed(1) + ' km')}
     ${t('本次行程', tripRec ? String(tripRec.endTime || '').slice(5, 16) : (tripNote || '读取中…'))}
     ${t('车外温度', d.tempOut + ' ℃')}
     ${t('车内温度', d.tempIn + ' ℃')}
@@ -3034,9 +2844,7 @@ applyTheme();
   bindCards();
   bindRaw();
   bindPin();
-  bindDataSource();
   bindTank();
-  bindCheck();
   bindRefresh();
   bindSettings();
   watchSheetScroll();

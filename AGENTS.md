@@ -19,7 +19,7 @@
 
 ## 当前版本
 
-`1.1`（build 24）。改动必须升版本号，**四个字段一起改**（`release-ios.sh` 会自动改）：
+`1.7`（build 30）。改动必须升版本号，**四个字段一起改**（`release-ios.sh` 会自动改）：
 
 ```
 project.yml:  MARKETING_VERSION / CURRENT_PROJECT_VERSION
@@ -93,10 +93,11 @@ cd /1000/AI/icar-mod/ios-native
 - **v0.11 主界面改为安卓同款网页界面**：`iCar/WebUI/`（安卓 web 资源）+ `NativeBridge.swift`（38 个桥方法）+ `WebUIView.swift`（WKWebView 容器），SwiftUI 旧页保留但不再用
 - v0.10 控车提示分阶段：正在下发 → 已下发等回执 → 成功/失败，不再卡在「等待车端确认」
 
-## 待补（对齐安卓 5.73）
+## 待补（对齐安卓 7.9.39；完整清单见 HANDOFF §6）
 
-1. **数据来源三档 + 油箱容量** —— 服务器 / 本地计算 / 车端升数；油量百分比按自填油箱算
+1. ~~数据来源三档~~ → 2026-12-11 已按安卓 7.9.7+ 删除（统一官方口径，v1.7）
 2. **卡片点按切换** —— 油量 %⇄L、总里程⇄小计、车外⇄车内、平均⇄本次油耗、续航⇄本次里程
+   （iOS 已有油量/里程/温度/油耗/续航切换，缺的点按项按安卓 7.9.39 逐条比）
 3. **外观主题** —— 背景图、玻璃、清透、字体（现在只有强调色）
 4. **360 照片删除 / 隐藏**（安卓有服务端删除接口 `removeFileByRecordIds`，可参考 Api.java）
 5. **快捷指令排序**
@@ -108,9 +109,21 @@ cd /1000/AI/icar-mod/ios-native
 
 ## 明确不做
 
+- 天气主题（用户 2026-12-11 明确：iOS 不做天气主题）
+- iOS 快捷指令（Shortcuts）集成（用户 2026-12-11 明确：没有快捷指令）
 - 通知监听（iOS 系统不允许读别的 App 通知）
 - 后台常驻刷新
 - 快捷指令独立包（安卓那 14 个 APK）
+
+## 系统兼容性（2026-12-11 用户定，所有版本都适用）
+
+- **最低系统固定 iOS 16.0**：`project.yml` 的 `deploymentTarget.iOS` 就是安装门槛，不要上调；
+  出包后核对 `Payload/iCar.app/Info.plist` 的 `MinimumOSVersion` 是不是 16.0。
+- 引用 iOS 17+ API（`viewIsAppearing`、`registerForTraitChanges`、`isInspectable`、
+  `onChange(of:_:)` 双参数版、`@Observable`、`ContentUnavailableView` 等）必须包
+  `if #available(iOS 17, *)`，否则 iOS 16 编译报错或运行崩。
+- 网页（`iCar/WebUI`）也要守 iOS 16 WebKit（Safari 16）能跑：不用 `@property`、`color-mix()`、
+  `view-transition`、`popover`、`scrollend`、`structuredClone` 这类更新的特性。
 
 ## 关键坑
 

@@ -88,7 +88,7 @@ cd /1000/AI/icar-mod/ios-native
    `docs/长安控车-小组件实现分析.md`（WidgetKit + 共享 UserDefaults 快照 + AppIntent，30+ 按钮）。
 2. **近场取车机行车记录仪**：官方 App 的包不在手上，协议未知。需要官方 ipa 或车上抓一次包
    （连车机热点 → 局域网 HTTP 或云端媒体服务）。iOS 侧本地网络权限免费可用；自动连热点要付费能力。
-3. **与安卓的差距**（安卓已到 7.9/8.0 线）：柔和/霓虹主题、天气主题（`skybg.js`）、行车记录仪、
+3. **与安卓的差距**（安卓已到 7.9/8.0 线；**天气主题、快捷指令不做**，用户 2026-12-11 明确）：柔和/霓虹主题、天气主题（`skybg.js`）、行车记录仪、
    车模透明、桌面小组件、卡片点按切换等，按用户点名「挑功能」搬。
 4. **状态栏颜色**：新拟态是浅底，iOS 状态栏文字色暂未跟随（桥里没有对应方法，需要时再加）。
 5. 分享版保留捐赠二维码与作者抖音入口（用户明确要求，不做去物料处理）。
@@ -98,6 +98,8 @@ cd /1000/AI/icar-mod/ios-native
 - **`icar-ios` 必须公开**：App 匿名拉 `raw.githubusercontent.com/.../update/version.json`，
   仓库私有 → 404 → 更新条和公告静默失效（12-02~12-04 就丢过两天）。仓库里没有密钥/证书。
 - **`note` 与 `notice` 别写同一句**：会同时弹两条一样的（更新条 + 公告条）。
+- **每次出包都必须是 iOS 16.0 起**（2026-12-11 用户定规，所有后续版本适用）：
+  `deploymentTarget.iOS` 不许上调；出包后核对 `Payload/iCar.app/Info.plist` 的 `MinimumOSVersion`。
 - **`deploymentTarget.iOS` 就是安装门槛**：iOS 16 设备在 Sideloadly 阶段按 Info.plist 的
   `MinimumOSVersion` 拒装（报 `The app requires iOS 17.0 or later`）。现在定 16.0；
   要引用 iOS 17+ API（`viewIsAppearing`、`registerForTraitChanges`、`isInspectable`、

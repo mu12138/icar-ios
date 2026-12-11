@@ -12,6 +12,26 @@ extension ChangAnAPI {
 
     private static func token() -> String { Store.get("token") ?? "" }
 
+    /// iOS 端固定设备标识：安卓用设备 ID，iOS 申请不了同一套，
+    /// 用全景接口里已验证可用的那串（定位接口对 deviceId 只做签名，不校验真实性）
+    static let deviceId = "00000000-4627-0c29-ffff-ffffef05ac4a"
+
+    /// 带 token 的通用取 JSON（m.iov 新网关，安卓 7.9.7+ 的定位/新接口走这个域）
+    private static func authedCac(_ path: String, method: String = "GET",
+                                  form: [String: String]? = nil) async throws -> [String: Any] {
+        try await ensureToken()
+        let p = path.replacingOccurrences(of: "TOKEN", with: token())
+        var d = try await send(ChangAnAPI.cac + p, method: method, form: form)
+        var j = try JSONSerialization.jsonObject(with: d) as? [String: Any] ?? [:]
+        if ChangAnAPI.codeInt(j) == 2 {
+            try await ensureToken(force: true)
+            let p2 = path.replacingOccurrences(of: "TOKEN", with: token())
+            d = try await send(ChangAnAPI.cac + p2, method: method, form: form)
+            j = try JSONSerialization.jsonObject(with: d) as? [String: Any] ?? [:]
+        }
+        return j
+    }
+
     /// 带 token 的通用取 JSON
     private static func authed(_ path: String, method: String = "GET",
                                form: [String: String]? = nil) async throws -> [String: Any] {
@@ -316,11 +336,23 @@ extension ChangAnAPI {
         return []
     }
 
+    /// 车辆位置：与安卓 7.9.7+ / 长安控车 3.1.3 一致 —— 新网关 /app2/api/car/location，mapType=GCJ02。
+    /// 老网关 getCarLocation(AMap) 返回的字段名和坐标口径都跟官方不同，界面老是「未知位置」、位置也对不上。
+    /// 官方返回 {lat,lng,address,city,adCode,speed,gpsTime}，这里补齐界面用的 addrDesc/heading。
     static func locationRaw() async throws -> [String: Any] {
         let id = try carId()
-        let j = try await authed("/appserver/api/cardata/getCarLocation?carId=\(id)&mapType=AMap&loading=false&ErrorAutoProjectile=false&token=TOKEN", method: "POST")
-        guard let d = j["data"] as? [String: Any] else { throw APIError.bad(j["msg"] as? String ?? "定位失败") }
-        return d
+        let path = "/app2/api/car/location?carId=\(id)&mapType=GCJ02"
+            + "&ErrorAutoProjectile=false&toast=false&token=TOKEN&isNev=0"
+            + "&deviceId=\(deviceId)"
+        let j = try await authedCac(path)
+        guard var o = j["data"] as? [String: Any] else {
+            throw APIError.bad(j["msg"] as? String ?? "定位失败")
+        }
+        var addr = o["address"] as? String ?? ""
+        if addr.isEmpty { addr = o["city"] as? String ?? "" }
+        o["addrDesc"] = addr
+        if o["heading"] == nil { o["heading"] = 0 }
+        return o
     }
 
     static func panoramaRaw() async throws -> [[String: Any]] {
