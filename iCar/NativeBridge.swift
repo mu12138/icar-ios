@@ -179,6 +179,8 @@ final class NativeBridge: NSObject {
                 else if let n = args[1] as? NSNumber { v = n.stringValue }
             }
             kvSet(k, v)
+            // 网页里换车漆 / 车模后立刻同步给小组件，不用等下一次车况刷新
+            if k == "icar.paint" || k == "icar.carModel" { syncWidgetAppearance() }
             return
         case "setPinCode":
             var s = (args.first as? String ?? "").filter(\.isNumber)
@@ -389,6 +391,14 @@ final class NativeBridge: NSObject {
         s.paintKey = CarGroup.resolvePaint(kvValue("icar.paint"))
         CarGroup.save(s)
         CarGroup.saveCarName(s.carName)
+    }
+
+    /// 网页里换车模 / 车漆时只更新快照里的这两个字段并刷新小组件
+    private func syncWidgetAppearance() {
+        guard CarGroup.available, var s = CarGroup.load() else { return }
+        s.modelKey = CarGroup.resolveModel(seriesCode: Store.get("seriesCode") ?? "", saved: kvValue("icar.carModel"))
+        s.paintKey = CarGroup.resolvePaint(kvValue("icar.paint"))
+        CarGroup.save(s)
     }
 
     private func statusPayload(_ d: [String: Any]) -> [String: Any] {

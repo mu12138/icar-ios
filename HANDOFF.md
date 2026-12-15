@@ -1,6 +1,6 @@
 # 交接：岁岁长安 · iOS 原生版（2026-12-15）
 
-> 文档版本：2026-12-15（对应 App **1.14 / 37**）
+> 文档版本：2026-12-15（对应 App **1.15 / 38**）
 > 新会话先读这篇，再读同目录 `AGENTS.md`。读完就能干活，不用问上下文。
 
 ---
@@ -15,7 +15,7 @@ iOS 客户端是个**原生外壳**：界面用安卓那套网页（`iCar/WebUI`
 
 | 项 | 值 |
 |---|---|
-| 版本 | **1.14 (37)**（`project.yml` 四个字段一起改，`release-ios.sh` 会自动改；CarWidget 也各有一份） |
+| 版本 | **1.15 (38)**（`project.yml` 四个字段一起改，`release-ios.sh` 会自动改；CarWidget 也各有一份） |
 | 最低系统 | **iOS 16.0**（`deploymentTarget.iOS`；所有后续版本都不许上调，出包后核 Info.plist） |
 | 仓库 | `https://github.com/mu12138/icar-ios`（main，**必须公开**，见 §7） |
 | 出包落点 | `/1000/AI/icar-mod/分享/`、夸克「iOS 测试版」（ipa）；zip 流程见 §5 |
@@ -41,6 +41,9 @@ iOS 客户端是个**原生外壳**：界面用安卓那套网页（`iCar/WebUI`
   同官方 `CarService.refresh`，失败用缓存）；组件内操作反馈条 45 秒（**不发系统通知**）；背景液态玻璃（四色光晕 + 玻璃反光 + 亮边）。
 - **v1.14 (37)**：360 照片大图点开只有一个问号 —— `absUrl` 处理协议相对 `//host` → 补 `https:`（原被拼成
   `incallapi//host` 404）；lightbox 先直连原图再回退 `__img` 代理；空地址提示；代理超时 20→60 秒；失败提示带地址前缀。
+- **v1.15 (38)**：小组件车模换成 App 内同款 3D 车模渲染图（13 车型 × 6 车漆，`scripts/gen-widget-cars.js`
+  可重新生成）；网页换车漆/车模后立即写 App Group 快照刷新小组件；小组件背景去掉深蓝底和四色光晕，
+  改成透明液态玻璃（中性白高光 + 细亮边，iOS 17+ 走 `containerBackground` 交给系统）。
 
 ## 3. 目录
 
@@ -67,7 +70,8 @@ iOS 客户端是个**原生外壳**：界面用安卓那套网页（`iCar/WebUI`
 │  ├─ CarWidget.swift    CarStatusWidget（安卓同款车况）+ CarQuickWidget（快捷控车）+ 液态玻璃 WidgetBg + 反馈条
 │  ├─ CarWidget.entitlements
 │  └─ car/               安卓 widget/car 预渲染车模图（100 张，13 车型 × 车漆 webp + 车型 png，2.9M）
-├─ scripts/              gen-web-hashes.py、check-web.js（无头自检，假 Native 桥 + 无头 chromium）
+├─ scripts/              gen-web-hashes.py、check-web.js（无头自检，假 Native 桥 + 无头 chromium）、
+│                        gen-widget-cars.js（从 App 3D 车模渲染小组件车模图）
 ├─ update/version.json   iOS 更新/公告源
 ├─ .github/workflows/build.yml  CI：runs-on macos-15-intel，xcodegen，编译，ad-hoc codesign 带 entitlements，打 ipa
 ├─ release-ios.sh   publish-ios.sh   push-update.sh   push-notice.sh
@@ -99,8 +103,14 @@ iOS 客户端是个**原生外壳**：界面用安卓那套网页（`iCar/WebUI`
 ### 4.1 桌面小组件（CarWidget，对照官方 长安控车 1.11.8）
 
 - 两个 widget：`CarStatusWidget`（4×2，安卓同款布局，含车模）、`CarQuickWidget`（2×2 / 4×2，四按钮）。
-- **外观**：深蓝底 + 蓝/粉/青/紫四角光晕 + 玻璃斜反光 + 1px 白边（液态玻璃，圆角 22）；车模取
-  `CarWidget/car/<model>_<paint>.webp`，车型车漆来自 `icar.carModel` / `icar.paint`（`CarGroup.resolveModel/resolvePaint`）。
+- **外观**：透明液态玻璃（圆角 22）—— 去掉深蓝底和四色光晕，现在是透明底 + 中性白高光 + 细亮边；
+  iOS 17+ 用 `containerBackground(for: .widget)` 交给系统（iOS 26 上按系统液态玻璃渲染），iOS 16 用
+  `.background` 兜底。真正的折射/模糊由系统合成，小组件扩展拿不到壁纸。
+- **车模**：`CarWidget/car/<model>_<paint>.webp` 是 `scripts/gen-widget-cars.js` 用 App 的
+  `iCar/WebUI/js/viewer3d.js` + `iCar/CarWeb/3D/*.glb` + 6 种车漆离线渲染的透明底图（13 车型 × 6 车漆，
+  与 App 内同一个相机角度/灯光/车漆 hex）；改车模/车漆列表或配色后重跑脚本。车型车漆来自
+  `icar.carModel` / `icar.paint`（`CarGroup.resolveModel/resolvePaint`）；网页 `kvSet` 改这两个键时
+  `NativeBridge.syncWidgetAppearance()` 立即更新快照刷新小组件，不等下一次 status。
 - **数据**：App Group `group.cn.icar.native` 存 `CarGroup.Snapshot`（`icar.statusSnapshot`，Codable JSON）、
   `CarGroup.commands`、车名、操作反馈。App 每次 status 组装（`NativeBridge.syncWidget`）和回前台（`scenePhase`）
   都写快照并 `reloadAllTimelines`。小组件 `TimelineProvider` 自己拉：快照超 2 分钟或没有快照时，
@@ -161,8 +171,8 @@ cd /1000/AI/icar-mod/ios-native
 3. **与安卓的差距**（基准安卓正式版 7.9.39 / 406；**天气主题不做**，用户 2026-12-11 明确；iOS 快捷指令已做 = App Intents）：
    霓虹主题、行车记录仪、车模透明、多车设置按车隔离（目前只切车 carId/车型/vin/控车码）、卡片点按切换、快捷指令排序、360 照片删除/隐藏（目前长按隐藏是本机）等，按用户点名「挑功能」搬。
 4. **状态栏颜色**：新拟态 / 柔和浅底时 iOS 状态栏文字色暂未跟随（桥里没有对应方法，需要时再加）。
-5. **小组件液态玻璃**：是照安卓 liquid 主题写的渐变光晕（WidgetKit 不能像网页那样真实 backdrop-filter 模糊），
-   若用户要求更接近 iOS 系统玻璃可改用 `containerBackground` + material，但需真机验证。
+5. **小组件液态玻璃**：v1.15 起是透明液态玻璃（无四色光晕），靠 `containerBackground` + 系统合成
+   （iOS 26 上系统液态玻璃），WidgetKit 不能像网页那样真实 backdrop-filter 壁纸；真机效果需用户验证。
 6. **360 照片打不开**：v1.14 修了协议相对 URL 归一 + 先直连再代理；若真机仍失败，提示条会带地址前缀，
    `bridge.log` 里有「照片代理失败/拒绝」，让用户发那行。安卓 7.9.39 网页仍是直连 `it.url`，若安卓同样现象另修。
 
@@ -187,6 +197,8 @@ cd /1000/AI/icar-mod/ios-native
 - 端口随机会导致页面 localStorage 失效 → 固定 17822，占用回退。
 - **CI**：`macos-15`/`macos-15-intel` 队列与 runner 错误见 §5；`CODE_SIGNING_ALLOWED=NO` 下 entitlement 不会自动进 ipa，
   要靠 `build.yml` 里的 ad-hoc `codesign --force --sign - --entitlements`（先 appex 后 app）。
+- **改车模/车漆/3D 渲染参数后**要重跑 `node scripts/gen-widget-cars.js`（默认覆盖 `CarWidget/car/`），
+  小组件车模图是离线渲染的静态图，不会跟着 GLB 自动变；脚本自带裁剪与 `*.png` 白漆兜底。
 - **小组件扩展进程读不到 App 的 Keychain**（默认访问组不同），App Group 可用时靠 `Store` 镜像 `store.<key>`；
   `UserDefaults(suiteName:)` 没权限时也可能非 nil，判定可用性用 `FileManager.containerURL(forSecurityApplicationGroupIdentifier:)`。
 - **小组件 TimelineProvider 里拉完车况要 `CarGroup.saveQuiet`**（不 `reloadAllTimelines`），否则自己触发自己。
@@ -206,7 +218,9 @@ cd /1000/AI/icar-mod/ios-native
 ```bash
 cd /1000/AI/icar-mod/ios-native
 node scripts/check-web.js --shot /tmp/ios-check.png   # 无头自检（假 Native 桥：首页/主题/名称/多车入口/360 断言，已加 v1.8 柔和+名称+car-pop 断言；跑完会自关 chromium）
-./release-ios.sh 1.14           # 出包（版本号升四字段 → commit&push → CI → 下载 ipa → 分享/ + 夸克 + Release）
+./release-ios.sh 1.15           # 出包（版本号升四字段 → commit&push → CI → 下载 ipa → 分享/ + 夸克 + Release）
+SKIP_QUARK=1 ./release-ios.sh 1.15  # 同上但不上传夸克（只存 分享/ 并发 Release）
+node scripts/gen-widget-cars.js       # 重新渲染小组件车模图（13 车型 × 6 车漆）
 ./push-update.sh 1.13 36 https://pan.quark.cn/s/99af162ad542 "增加桌面小组件，增加Siri控车"  # 只推更新提示
 ./push-notice.sh "公告" [url]    # 只发公告
 python3 scripts/gen-web-hashes.py

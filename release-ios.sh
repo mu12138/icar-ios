@@ -5,6 +5,7 @@
 #   ./release-ios.sh 0.5       先升到 0.5（CURRENT_PROJECT_VERSION 自动 +1）
 #
 # 流程：推 main → GitHub Actions 跑 macos-15 → 下载 ipa → 存 分享/ 和 夸克「iOS 测试版」
+#   SKIP_QUARK=1 ./release-ios.sh 1.15   跳过上传夸克，只存 分享/ 并发 GitHub Release
 set -euo pipefail
 PROJ="$(cd "$(dirname "$0")" && pwd)"
 QUARK="/1000-1-e8adecdf/iOS 测试版"
@@ -55,9 +56,11 @@ gh run download "$RUN" -n iCar-unsigned-ipa -D "$TMP"
 
 NAME="岁岁长安-iOS原生-v${VER}-unsigned.ipa"
 cp "$TMP/iCar-unsigned.ipa" "$SHARE/$NAME"
-mkdir -p "$QUARK"
-cp "$TMP/iCar-unsigned.ipa" "$QUARK/$NAME"
-sync
+if [ "${SKIP_QUARK:-0}" != "1" ]; then
+  mkdir -p "$QUARK"
+  cp "$TMP/iCar-unsigned.ipa" "$QUARK/$NAME"
+  sync
+fi
 
 # ---- 发到 GitHub Release，给 App 里的「去下载」用 ----
 # 资产固定叫 iCar-unsigned.ipa，链接就能长期不变：
@@ -74,5 +77,6 @@ else
 fi
 
 echo "== 完成 =="
-ls -lh "$SHARE/$NAME" "$QUARK/$NAME"
+ls -lh "$SHARE/$NAME"
+if [ "${SKIP_QUARK:-0}" != "1" ]; then ls -lh "$QUARK/$NAME"; fi
 gh release view "$REL_TAG" --json tagName,assets -q '.tagName + " → " + (.assets[0].name // "-")' 2>/dev/null || true

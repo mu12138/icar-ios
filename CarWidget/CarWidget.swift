@@ -56,7 +56,7 @@ struct CarStatusProvider: TimelineProvider {
     }
 }
 
-// MARK: - 颜色 / 背景（照安卓 widget_bg.xml：深色渐变 + 顶部高光 + 1px 白边，圆角 22）
+// MARK: - 颜色 / 液态玻璃背景（透明底 + 中性高光 + 细亮边，不再画四色光晕）
 
 private extension Color {
     init(hex: String, alpha: Double = 1) {
@@ -70,29 +70,34 @@ private extension Color {
     }
 }
 
-private struct WidgetBg: View {
+/// 液态玻璃：透明底让壁纸透出来，只留中性白色高光与细亮边。
+/// 真正的折射/模糊由系统合成（小组件扩展拿不到壁纸，不能自己 backdrop-filter）；
+/// iOS 17+ 用 containerBackground 交给系统，iOS 26 上会按系统液态玻璃材质渲染。
+private struct WidgetGlassBackdrop: View {
     var body: some View {
         ZStack {
-            // 底色（安卓 body.liquid：#0A1024 → #131C3C → #0A1024）
-            LinearGradient(colors: [Color(hex: "#0A1024"), Color(hex: "#131C3C"), Color(hex: "#0A1024")],
-                           startPoint: .topLeading, endPoint: .bottomTrailing)
-            // 四个彩色光晕（安卓 liquid::before 的 radial-gradient）
-            RadialGradient(colors: [Color(hex: "#6094FF").opacity(0.82), .clear],
-                           center: UnitPoint(x: 0.18, y: 0.12), startRadius: 0, endRadius: 150)
-            RadialGradient(colors: [Color(hex: "#FF74C4").opacity(0.70), .clear],
-                           center: UnitPoint(x: 0.84, y: 0.18), startRadius: 0, endRadius: 140)
-            RadialGradient(colors: [Color(hex: "#40E2E0").opacity(0.58), .clear],
-                           center: UnitPoint(x: 0.74, y: 0.86), startRadius: 0, endRadius: 160)
-            RadialGradient(colors: [Color(hex: "#9E76FF").opacity(0.74), .clear],
-                           center: UnitPoint(x: 0.22, y: 0.80), startRadius: 0, endRadius: 150)
-            // 玻璃面板：薄白渐变 + 左上斜反光
-            LinearGradient(colors: [Color.white.opacity(0.20), Color.white.opacity(0.03), Color.white.opacity(0.06)],
-                           startPoint: .topLeading, endPoint: .bottomTrailing)
-                .opacity(0.75)
+            Color.clear
+            // 很淡的底衬（中性，不带彩色），保证白字在亮壁纸上也能看清
+            LinearGradient(colors: [Color.black.opacity(0.05), Color.black.opacity(0.16)],
+                           startPoint: .top, endPoint: .bottom)
+            // 左上到中间的白色玻璃反光
+            LinearGradient(colors: [Color.white.opacity(0.26), Color.white.opacity(0.06), Color.white.opacity(0)],
+                           startPoint: .topLeading, endPoint: UnitPoint(x: 0.55, y: 0.45))
+            // 右下角一丝反射
+            LinearGradient(colors: [Color.white.opacity(0), Color.white.opacity(0.10)],
+                           startPoint: .center, endPoint: .bottomTrailing)
         }
         .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous)
-            .stroke(Color.white.opacity(0.28), lineWidth: 1))
+        .overlay(
+            RoundedRectangle(cornerRadius: 22, style: .continuous)
+                .strokeBorder(
+                    LinearGradient(colors: [Color.white.opacity(0.62),
+                                            Color.white.opacity(0.18),
+                                            Color.white.opacity(0.10),
+                                            Color.white.opacity(0.38)],
+                                   startPoint: .topLeading, endPoint: .bottomTrailing),
+                    lineWidth: 1)
+        )
     }
 }
 
@@ -100,9 +105,9 @@ private struct WidgetSurface: ViewModifier {
     @ViewBuilder
     func body(content: Content) -> some View {
         if #available(iOS 17.0, *) {
-            content.containerBackground(for: .widget) { WidgetBg() }
+            content.containerBackground(for: .widget) { WidgetGlassBackdrop() }
         } else {
-            content.padding(14).background(WidgetBg())
+            content.padding(14).background(WidgetGlassBackdrop())
         }
     }
 }
