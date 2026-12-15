@@ -385,6 +385,8 @@ final class NativeBridge: NSObject {
         let custom = kvValue("icar.carName").trimmingCharacters(in: .whitespacesAndNewlines)
         let series = Store.get("seriesName") ?? ""
         s.carName = custom.isEmpty ? series : custom
+        s.modelKey = CarGroup.resolveModel(seriesCode: Store.get("seriesCode") ?? "", saved: kvValue("icar.carModel"))
+        s.paintKey = CarGroup.resolvePaint(kvValue("icar.paint"))
         CarGroup.save(s)
         CarGroup.saveCarName(s.carName)
     }

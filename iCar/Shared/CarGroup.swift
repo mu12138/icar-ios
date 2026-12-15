@@ -32,6 +32,9 @@ enum CarGroup {
         var tempIn: Int = 0
         var tempOut: Int = 0
         var updated: Double = 0
+        // 小组件车模用：车型 key + 车漆 key（对照安卓 WidgetProvider.carBitmap）
+        var modelKey: String? = "c211"
+        var paintKey: String? = "white"
 
         /// 从服务端原始车况（/app2/api/car/data 的 data）组装，口径与网页一致
         init() {}
@@ -107,8 +110,38 @@ enum CarGroup {
 
     // MARK: 自定义按钮（网页「更多 → 小组件按钮」里选，和官方 widgetCommands 一个思路）
 
-    /// 小组件上四个按钮的指令名，默认 解锁 / 锁车 / 开空调 / 寻车
-    static var defaultCommands: [String] { ["UnLockDoor", "LockDoor", "openAir", "RemoteSearchCar"] }
+    /// 小组件底部四个按钮，和安卓 WidgetProvider.CMDS 一致：解锁 / 锁车 / 空调 / 启动
+    static var defaultCommands: [String] { ["UnLockDoor", "LockDoor", "openAir", "OpenEngine"] }
+
+    // MARK: 车模 / 车漆（漏了模型 key 就按 seriesCode 识别，和网页 detectModelKey 一致）
+
+    static let modelKeys = ["c211", "c236", "c281", "c281_p", "c589", "c589_p", "cd569",
+                            "s202", "s203", "s203_p", "s311", "s311_p", "s311mca"]
+
+    static func resolveModel(seriesCode: String, saved: String) -> String {
+        let s = saved.trimmingCharacters(in: .whitespaces)
+        if !s.isEmpty && s != "auto" && modelKeys.contains(s) { return s }
+        let raw = seriesCode.lowercased().trimmingCharacters(in: .whitespaces)
+        if raw.isEmpty { return "c211" }
+        let cands = [raw.replacingOccurrences(of: "-", with: "_").replacingOccurrences(of: "_", with: "_"),
+                     raw.split(separator: "-").first.map(String.init) ?? raw,
+                     raw.filter { $0.isLetter || $0.isNumber }]
+        for c in cands where modelKeys.contains(c) { return c }
+        var best: String?
+        for m in modelKeys {
+            for c in cands where c.hasPrefix(m) {
+                if best == nil || m.count > best!.count { best = m }
+            }
+        }
+        return best ?? "c211"
+    }
+
+    static let paintKeys = ["white", "silver", "grey", "black", "red", "blue"]
+
+    static func resolvePaint(_ saved: String) -> String {
+        let s = saved.trimmingCharacters(in: .whitespaces).lowercased()
+        return paintKeys.contains(s) ? s : "white"
+    }
 
     static func saveCommands(_ list: [String]) {
         defaults?.set(list, forKey: commandsKey)

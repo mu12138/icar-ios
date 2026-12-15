@@ -19,6 +19,15 @@ SwiftUI 写的车控 App，界面用 iOS 原生毛玻璃材质（`.ultraThinMate
 
 ## 更新记录
 
+### v1.10 (33)
+- **小组件外观改成和安卓一致**（照安卓 `widget_car.xml` + `widget_bg.xml` 重做）：
+  - 上半：左边油量大字 + % 小胶囊 + 续航，下面 120×4 进度条（#3D7BFF），再下面锁图标 + 已锁车/未锁车 · 时间；
+    右边按车型 + 车漆显示车模（安卓预渲染的 `widget/car/*.webp` 整套搬过来，100 张，2.9MB）；
+  - 下半：四个图标按钮（解锁 / 锁车 / 空调 / 启动，和安卓 `WidgetProvider.CMDS` 一致），每格 46pt 高、带分隔线；
+  - 背景：深色渐变毛玻璃 + 顶部高光 + 1px 白边，圆角 22（安卓同款配色）；只保留 4×2 中号（安卓也是 4×2）；
+  - App 写快照时带上车型 key（`icar.carModel` / seriesCode 自动识别）和车漆 key（`icar.paint`）；
+  - iOS 17+ 按钮可点，iOS 16 只显示。
+
 ### v1.9 (32)
 - **桌面小组件 CarWidget**（对照官方 长安控车 1.11.8 的 CarWidget/CarCore 做法：App Group 共享车况快照 + App Intents 直接控车）：
   - 车况小组件（小/中/锁屏圆形/锁屏矩形）：车名、锁车状态、油量、续航、里程、空调；
