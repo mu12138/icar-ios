@@ -29,7 +29,8 @@ SwiftUI 写的车控 App，界面用 iOS 原生毛玻璃材质（`.ultraThinMate
   开空调（带温度 18–32℃）、关空调、寻车、闪灯、刷新车况、获取车况（返回文字，可接朗读/通知）；
   Shortcuts App 里「岁岁长安」直接搜到，Siri 短语也已注册。
 - 新增共享层 `iCar/Shared/`（CarGroup 快照存储、CarIntentEngine、CarIntents），App 与小组件共用；
-  Keychain 支持共享组（`<team>.cn.icar.native`），免费签名自动退回默认组、不影响 App。
+  登录态（token / carId / pinCode 等）在 App Group 可用时会镜像一份给小组件读（App 仍以 Keychain 为主）；
+  免费签名没有 App Group 时自动跳过镜像、不影响 App 本身。
 - **签名要求**：小组件与共享登录态需要 App Group（`group.cn.icar.native`）——付费开发者账号；免费 Apple ID
   签出的包 App 与快捷指令可用，小组件会显示「需要付费账号签名」占位。
 - 本版仍锁最低 iOS 16.0。

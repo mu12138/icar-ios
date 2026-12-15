@@ -6,9 +6,5 @@
 	<array>
 		<string>group.cn.icar.native</string>
 	</array>
-	<key>keychain-access-groups</key>
-	<array>
-		<string>$(AppIdentifierPrefix)cn.icar.native</string>
-	</array>
 </dict>
 </plist>
