@@ -223,7 +223,10 @@ final class NativeBridge: NSObject {
         case "status":
             await reply(cb) {
                 let d = try await ChangAnAPI.statusRaw()
-                return Self.json(self.statusPayload(d))
+                let payload = self.statusPayload(d)
+                // 车况快照写进 App Group，小组件靠它显示（对照官方 statusSnapshot）
+                self.syncWidget(payload)
+                return Self.json(payload)
             }
         case "rawStatus":
             await reply(cb) {
@@ -375,6 +378,16 @@ final class NativeBridge: NSObject {
     }
 
     // MARK: - 车况组装（逐字段照抄安卓 statusJson）
+
+    /// 把车况快照写进 App Group 并通知小组件刷新（官方 CarCore 的 statusSnapshot 思路）
+    private func syncWidget(_ payload: [String: Any]) {
+        var s = CarGroup.Snapshot(payload: payload)
+        let custom = kvValue("icar.carName").trimmingCharacters(in: .whitespacesAndNewlines)
+        let series = Store.get("seriesName") ?? ""
+        s.carName = custom.isEmpty ? series : custom
+        CarGroup.save(s)
+        CarGroup.saveCarName(s.carName)
+    }
 
     private func statusPayload(_ d: [String: Any]) -> [String: Any] {
         var o: [String: Any] = [:]

@@ -29,6 +29,7 @@ targets:
       - path: iCar
         excludes:
           - Info.plist
+          - iCar.entitlements
           - CarWeb
           - WebUI
       - path: iCar/CarWeb
@@ -44,8 +45,8 @@ targets:
         CFBundleDevelopmentRegion: zh_CN
         # 版本号：和下面的 MARKETING_VERSION / CURRENT_PROJECT_VERSION 保持一致
         # （release-ios.sh 会一起改，别只改一处）
-        CFBundleShortVersionString: "1.8"
-        CFBundleVersion: "31"
+        CFBundleShortVersionString: "1.9"
+        CFBundleVersion: "32"
         UILaunchScreen: {}
         UIUserInterfaceStyle: Dark
         UISupportedInterfaceOrientations:
@@ -75,11 +76,60 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: cn.icar.native
         PRODUCT_NAME: iCar
-        MARKETING_VERSION: "1.8"
-        CURRENT_PROJECT_VERSION: "31"
+        MARKETING_VERSION: "1.9"
+        CURRENT_PROJECT_VERSION: "32"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         TARGETED_DEVICE_FAMILY: "1"
         CODE_SIGN_STYLE: Manual
         CODE_SIGNING_REQUIRED: "NO"
         CODE_SIGNING_ALLOWED: "NO"
         ENABLE_USER_SCRIPT_SANDBOXING: "NO"
+    entitlements:
+      path: iCar/iCar.entitlements
+      properties:
+        com.apple.security.application-groups:
+          - group.cn.icar.native
+    dependencies:
+      - target: CarWidget
+        embed: true
+
+  # 桌面小组件（对照官方 CarWidget：App Group 共享车况快照 + App Intents 按钮）
+  CarWidget:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: CarWidget
+        excludes:
+          - Info.plist
+          - CarWidget.entitlements
+      - path: iCar/Shared
+      - path: iCar/ChangAnAPI.swift
+      - path: iCar/API+Features.swift
+      - path: iCar/Keychain.swift
+      - path: iCar/RSACrypto.swift
+      - path: iCar/DebugLog.swift
+    info:
+      path: CarWidget/Info.plist
+      properties:
+        CFBundleDisplayName: 岁岁长安
+        CFBundleShortVersionString: "1.9"
+        CFBundleVersion: "32"
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: cn.icar.native.CarWidget
+        PRODUCT_NAME: CarWidget
+        MARKETING_VERSION: "1.9"
+        CURRENT_PROJECT_VERSION: "32"
+        TARGETED_DEVICE_FAMILY: "1"
+        CODE_SIGN_STYLE: Manual
+        CODE_SIGNING_REQUIRED: "NO"
+        CODE_SIGNING_ALLOWED: "NO"
+        ENABLE_USER_SCRIPT_SANDBOXING: "NO"
+        SWIFT_VERSION: "5.0"
+    entitlements:
+      path: CarWidget/CarWidget.entitlements
+      properties:
+        com.apple.security.application-groups:
+          - group.cn.icar.native

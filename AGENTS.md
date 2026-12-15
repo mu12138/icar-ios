@@ -19,7 +19,7 @@
 
 ## 当前版本
 
-`1.8`（build 31）。改动必须升版本号，**四个字段一起改**（`release-ios.sh` 会自动改）：
+`1.9`（build 32）。改动必须升版本号，**四个字段一起改**（`release-ios.sh` 会自动改）：
 
 ```
 project.yml:  MARKETING_VERSION / CURRENT_PROJECT_VERSION
@@ -102,7 +102,7 @@ cd /1000/AI/icar-mod/ios-native
 4. **360 照片删除 / 隐藏**（安卓有服务端删除接口 `removeFileByRecordIds`，可参考 Api.java）
 5. **快捷指令排序**
 6. **捐赠二维码**（公开版有）
-7. **桌面小组件**（WidgetKit）
+7. ~~桌面小组件~~ → 2026-12-15 已加 CarWidget + 快捷指令 App Intents（v1.9；付费账号才有 App Group）
 
 安卓侧对应实现位置：油量/续航逻辑在 `localapp/core/assets/web/js/app.js` 的
 `pickFuel / pickRange / dataSource / tankL`，Java 侧在 `Ui.statusJson`、`WidgetProvider.tankL`。
@@ -110,7 +110,7 @@ cd /1000/AI/icar-mod/ios-native
 ## 明确不做
 
 - 天气主题（用户 2026-12-11 明确：iOS 不做天气主题）
-- iOS 快捷指令（Shortcuts）集成（用户 2026-12-11 明确：没有快捷指令）
+- ~~iOS 快捷指令（Shortcuts）集成~~ → 2026-12-15 用户改主意：已做（App Intents，v1.9）
 - 通知监听（iOS 系统不允许读别的 App 通知）
 - 后台常驻刷新
 - 快捷指令独立包（安卓那 14 个 APK）
