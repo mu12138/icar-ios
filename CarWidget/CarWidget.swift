@@ -103,27 +103,11 @@ struct CarStatusEntryView: View {
     let entry: CarStatusEntry
 
     var body: some View {
-        if let s = entry.snap {
-            content(s)
-                .widgetSurface()
-        } else {
-            VStack(spacing: 6) {
-                Image(systemName: "car.fill").font(.system(size: 26, weight: .semibold))
-                    .foregroundColor(.white)
-                Text(entry.available
-                     ? "点一下打开「岁岁长安」同步车况"
-                     : "免费签名不支持小组件读取 App 数据\n点一下打开 App，用里面的快捷控车")
-                    .font(.system(size: 11)).foregroundColor(Color(hex: "#98A0B0"))
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .widgetURL(CarURL.openApp())
+        content(entry.snap)
             .widgetSurface()
-        }
     }
 
-    private func content(_ s: CarGroup.Snapshot) -> some View {
+    private func content(_ s: CarGroup.Snapshot?) -> some View {
         VStack(spacing: 0) {
             // 上半：左边车况，右边车模
             ZStack {
@@ -157,10 +141,10 @@ struct CarStatusEntryView: View {
 
     // MARK: 左上车况
 
-    private func head(_ s: CarGroup.Snapshot) -> some View {
+    private func head(_ s: CarGroup.Snapshot?) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .bottom, spacing: 0) {
-                Text("\(s.fuelPct)")
+                Text(s == nil ? "--" : "\(s?.fuelPct ?? 0)")
                     .font(.system(size: 22, weight: .bold))
                     .foregroundColor(.white)
                 Text("%")
@@ -170,7 +154,7 @@ struct CarStatusEntryView: View {
                     .background(Color.white.opacity(0.12), in: RoundedRectangle(cornerRadius: 5))
                     .overlay(RoundedRectangle(cornerRadius: 5).stroke(Color.white.opacity(0.18), lineWidth: 1))
                     .padding(.leading, 2).padding(.bottom, 3)
-                if s.range > 0 {
+                if let s = s, s.range > 0 {
                     Text("\(s.range)km")
                         .font(.system(size: 12))
                         .foregroundColor(Color(hex: "#98A0B0"))
@@ -183,33 +167,40 @@ struct CarStatusEntryView: View {
                 Capsule().fill(Color.white.opacity(0.14))
                     .frame(width: 120, height: 4)
                 Capsule().fill(Color(hex: "#3D7BFF"))
-                    .frame(width: 120 * CGFloat(max(0, min(100, s.fuelPct))) / 100, height: 4)
+                    .frame(width: 120 * CGFloat(max(0, min(100, s?.fuelPct ?? 0))) / 100, height: 4)
             }
             .padding(.top, 6)
 
-            HStack(spacing: 4) {
-                Image(systemName: s.locked ? "lock.fill" : "lock.open.fill")
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundColor(Color(hex: "#C9D2E3"))
-                Text(s.locked ? "已锁车" : "未锁车")
-                    .font(.system(size: 11))
-                    .foregroundColor(Color(hex: "#C9D2E3"))
-                Text("  ·  ")
-                    .font(.system(size: 11))
-                    .foregroundColor(Color(hex: "#5A6172"))
-                Text(s.time.isEmpty ? "--" : s.time)
+            if let s = s {
+                HStack(spacing: 4) {
+                    Image(systemName: s.locked ? "lock.fill" : "lock.open.fill")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundColor(Color(hex: "#C9D2E3"))
+                    Text(s.locked ? "已锁车" : "未锁车")
+                        .font(.system(size: 11))
+                        .foregroundColor(Color(hex: "#C9D2E3"))
+                    Text("  ·  ")
+                        .font(.system(size: 11))
+                        .foregroundColor(Color(hex: "#5A6172"))
+                    Text(s.time.isEmpty ? "--" : s.time)
+                        .font(.system(size: 11))
+                        .foregroundColor(Color(hex: "#8A90A0"))
+                }
+                .padding(.top, 7)
+            } else {
+                Text(entry.available ? "打开 App 同步车况" : "点这里打开 App 同步车况")
                     .font(.system(size: 11))
                     .foregroundColor(Color(hex: "#8A90A0"))
+                    .padding(.top, 7)
             }
-            .padding(.top, 7)
         }
     }
 
     // MARK: 车模（按车型 + 车漆取安卓预渲染图）
 
     @ViewBuilder
-    private func carImage(_ s: CarGroup.Snapshot) -> some View {
-        if let ui = Self.carImage(model: s.modelKey ?? "c211", paint: s.paintKey ?? "white") {
+    private func carImage(_ s: CarGroup.Snapshot?) -> some View {
+        if let ui = Self.carImage(model: s?.modelKey ?? "c211", paint: s?.paintKey ?? "white") {
             Image(uiImage: ui)
                 .resizable()
                 .scaledToFit()
@@ -237,15 +228,14 @@ struct CarStatusEntryView: View {
 
     @ViewBuilder
     private func slot(_ c: CarCommandOption) -> some View {
-        if #available(iOS 17.0, *), entry.available {
+        if #available(iOS 17.0, *) {
+            // 直接执行，不启动 App（对齐官方 CarWidget 的 AppIntent 按钮）
             Button(intent: ControlCarIntent(command: c)) {
                 slotLabel(c)
             }
             .buttonStyle(.plain)
-        } else if let url = CarURL.openURL(c.rawValue) {
-            // 免费签名没有 App Group：用深链打开 App，由 App 进程执行（App 里有 Keychain 登录态）
-            Link(destination: url) { slotLabel(c) }
         } else {
+            // iOS 16 系统不支持小组件交互按钮：只能显示图标，点整个小组件会打开 App
             slotLabel(c)
         }
     }
@@ -319,11 +309,9 @@ struct CarQuickEntryView: View {
 
     @ViewBuilder
     private func quickButton(_ c: CarCommandOption) -> some View {
-        if #available(iOS 17.0, *), entry.available {
+        if #available(iOS 17.0, *) {
             Button(intent: ControlCarIntent(command: c)) { label(c) }
                 .buttonStyle(.plain)
-        } else if let url = CarURL.openURL(c.rawValue) {
-            Link(destination: url) { label(c) }
         } else {
             label(c)
         }
