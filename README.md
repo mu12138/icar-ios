@@ -19,6 +19,16 @@ SwiftUI 写的车控 App，界面用 iOS 原生毛玻璃材质（`.ultraThinMate
 
 ## 更新记录
 
+### v1.13 (36)
+- **小组件车况自己拉（同官方 CarCore 的 CarService.refresh 做法）**：TimelineProvider 里快照超过 2 分钟
+  或还没有快照时，用 App Group 里的登录态调 `/app2/api/car/data` 拉最新车况并写回快照；拉不到就用缓存；
+  15 分钟兜底 + App 写快照时主动 reload。旧版只读 App 写的快照，App 不刷新小组件就一直旧。
+- **执行后的小组件内反馈**（官方叫 ActionFeedbackBanner）：控车成功/失败会在小组件顶部显示
+  「已下发：解锁」之类 45 秒，不弹系统通知（官方小组件也不发通知，只有主 App 有 UNUserNotificationCenter）。
+- **小组件背景改成液态玻璃**（照安卓 liquid 主题）：深蓝底 #0A1024→#131C3C→#0A1024 + 四角蓝/粉/青/紫光晕
+  + 玻璃斜反光 + 1px 亮边（圆角 22）。
+- 仍锁 iOS 16.0；iOS 17+ 按钮 AppIntent 直接执行，iOS 16 只显示图标。
+
 ### v1.12 (35)
 - **小组件按钮改成和官方一样直接操作，不启动 App**：
   - iOS 17+ 一律用 `Button(intent:)` 直接执行（不再走 `carremote://` 深链打开 App）；

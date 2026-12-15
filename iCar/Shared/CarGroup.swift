@@ -104,9 +104,33 @@ enum CarGroup {
     }
 
     static func save(_ s: Snapshot) {
+        saveQuiet(s)
+        WidgetCenter.shared.reloadAllTimelines()
+    }
+
+    /// 只写不刷新时间线（小组件自己的 TimelineProvider 里拉完车况用，避免 reload 循环）
+    static func saveQuiet(_ s: Snapshot) {
         guard let d = defaults else { return }
         if let data = try? JSONEncoder().encode(s) { d.set(data, forKey: snapshotKey) }
+    }
+
+    // MARK: 操作反馈（小组件里显示「已下发 解锁」之类，官方叫 ActionFeedbackBanner）
+    private static let lastActionAtKey = "icar.lastActionAt"
+    private static let lastActionTextKey = "icar.lastActionText"
+
+    static func recordAction(_ text: String) {
+        guard let d = defaults else { return }
+        d.set(text, forKey: lastActionTextKey)
+        d.set(Date().timeIntervalSince1970, forKey: lastActionAtKey)
         WidgetCenter.shared.reloadAllTimelines()
+    }
+
+    static func lastAction(within sec: TimeInterval = 45) -> String? {
+        guard let d = defaults,
+              let at = d.object(forKey: lastActionAtKey) as? Double,
+              Date().timeIntervalSince1970 - at <= sec else { return nil }
+        let t = d.string(forKey: lastActionTextKey) ?? ""
+        return t.isEmpty ? nil : t
     }
 
     static func load() -> Snapshot? {

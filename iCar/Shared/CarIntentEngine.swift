@@ -29,8 +29,11 @@ enum CarIntentEngine {
         guard (Store.get("carId")?.isEmpty == false) else { throw EngineError.noCar }
         do {
             let r = try await ChangAnAPI.exec(cmd)
-            return r.isEmpty ? "已下发" : r
+            let out = r.isEmpty ? "已下发" : r
+            CarGroup.recordAction("已下发：\(CarCommand.label(cmd))")
+            return out
         } catch {
+            CarGroup.recordAction("失败：\(CarCommand.label(cmd))")
             throw EngineError.failed(error.localizedDescription)
         }
     }
@@ -42,8 +45,10 @@ enum CarIntentEngine {
         do {
             let r = try await ChangAnAPI.openExec(on ? "openAir" : "closeAir",
                                                   temperature: on ? temperature : 0)
+            CarGroup.recordAction("已下发：\(on ? "开空调" : "关空调")")
             return r.isEmpty ? "已下发" : r
         } catch {
+            CarGroup.recordAction("失败：\(on ? "开空调" : "关空调")")
             throw EngineError.failed(error.localizedDescription)
         }
     }
@@ -64,10 +69,28 @@ enum CarIntentEngine {
         guard loggedIn() else { throw EngineError.notLoggedIn }
         let raw = try await ChangAnAPI.statusRaw()
         var snap = CarGroup.Snapshot(raw: raw)
+        let prev = CarGroup.load()
         snap.carName = CarGroup.carName().isEmpty
-            ? (Store.get("carName") ?? "")
+            ? (prev?.carName ?? (Store.get("carName") ?? ""))
             : CarGroup.carName()
+        snap.modelKey = prev?.modelKey ?? "c211"
+        snap.paintKey = prev?.paintKey ?? "white"
         CarGroup.save(snap)
+        return snap
+    }
+
+    /// 小组件 TimelineProvider 里用：拉完只写快照，不 reload（避免自己触发自己）
+    @discardableResult
+    static func refreshSnapshotQuiet() async throws -> CarGroup.Snapshot {
+        guard loggedIn() else { throw EngineError.notLoggedIn }
+        let raw = try await ChangAnAPI.statusRaw()
+        var snap = CarGroup.Snapshot(raw: raw)
+        let prev = CarGroup.load()
+        snap.carName = (prev?.carName.isEmpty == false ? prev!.carName : CarGroup.carName())
+        if snap.carName.isEmpty { snap.carName = Store.get("carName") ?? "" }
+        snap.modelKey = prev?.modelKey ?? "c211"
+        snap.paintKey = prev?.paintKey ?? "white"
+        CarGroup.saveQuiet(snap)
         return snap
     }
 

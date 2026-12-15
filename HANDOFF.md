@@ -14,13 +14,16 @@ iOS 客户端是个**原生壳**：界面直接用安卓那套网页（`iCar/Web
 
 | 项 | 值 |
 |---|---|
-| 版本 | **1.12 (35)**（`project.yml` 四个字段一起改，脚本会自动改） |
+| 版本 | **1.13 (36)**（`project.yml` 四个字段一起改，脚本会自动改） |
 | 最低系统 | **iOS 16.0**（`project.yml` 的 `deploymentTarget.iOS`；改成 17 会让 iOS 16 装不上，见 §7） |
 | 仓库 | `https://github.com/mu12138/icar-ios`（main，**必须公开**，见 §7） |
 | 出包落点 | `/1000/AI/icar-mod/分享/`、夸克「iOS 测试版」（ipa）、「我的分享/iOS控车（先下载后解压）」（zip） |
 | 更新/公告源 | 仓库 `update/version.json`（iOS 专用，与安卓 `icar-update` 隔离） |
 | 线上推送 | `code=28 / version=1.5`，note=「增加了新拟态主题和空调调温」；notice=防倒卖公告（跳作者抖音） |
 | 安装方式 | Sideloadly + 免费 Apple ID（7 天重签）；企业签不稳，别用 |
+
+v1.13 的改动（相对 1.12）：小组件 TimelineProvider 自己拉车况（超 2 分钟用 App Group 登录态调 /app2/api/car/data，
+同官方 CarService.refresh）；操作反馈条（组件内 45 秒，不发通知）；背景改液态玻璃（四色光晕 + 玻璃反光 + 亮边）。
 
 v1.12 的改动（相对 1.11）：小组件按钮 iOS 17+ 一律 AppIntent 直接执行（不跳 App，对照官方 CarWidget）；
 iOS 16 静态图标；没快照也按安卓布局显示默认车模 + `--`；CI ad-hoc codesign 带 entitlements；App 回前台自动写快照。
@@ -88,9 +91,9 @@ v1.5 的改动（相对 1.2）：
 
 ```bash
 cd /1000/AI/icar-mod/ios-native
-./release-ios.sh 2.3           # 1) 出包：升版本四字段 → commit&push → 等 Actions → 下载 ipa 到 分享/ 与夸克「iOS 测试版」
+./release-ios.sh 2.4           # 1) 出包：升版本四字段 → commit&push → 等 Actions → 下载 ipa 到 分享/ 与夸克「iOS 测试版」
 # 2) 压 zip 并传到夸克「我的分享/iOS控车（先下载后解压）」
-./push-update.sh 2.3 36 https://pan.quark.cn/s/99af162ad542 "更新说明一句话"
+./push-update.sh 2.4 37 https://pan.quark.cn/s/99af162ad542 "更新说明一句话"
 # 3) 校验 raw + jsDelivr
 ```
 

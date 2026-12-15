@@ -9,6 +9,7 @@ struct CarStatusEntry: TimelineEntry {
     let date: Date
     let snap: CarGroup.Snapshot?
     let available: Bool
+    var action: String? = nil
 }
 
 struct CarStatusProvider: TimelineProvider {
@@ -33,10 +34,25 @@ struct CarStatusProvider: TimelineProvider {
     }
 
     func getTimeline(in context: Context, completion: @escaping (Timeline<CarStatusEntry>) -> Void) {
-        let entry = CarStatusEntry(date: Date(), snap: CarGroup.load(), available: CarGroup.available)
-        // App 拿到新车况会主动 reloadAllTimelines；这里 30 分钟兜底
-        let next = Date().addingTimeInterval(30 * 60)
-        completion(Timeline(entries: [entry], policy: .after(next)))
+        Task {
+            var snap = CarGroup.load()
+            // 和官方一样：小组件自己用登录态拉一次车况（快照超过 2 分钟或还没有快照时），
+            // 拉不到就用缓存的旧快照
+            let stale = snap == nil || (Date().timeIntervalSince1970 - (snap?.updated ?? 0) > 120)
+            if stale && CarIntentEngine.loggedIn() {
+                if let fresh = try? await CarIntentEngine.refreshSnapshotQuiet() { snap = fresh }
+            }
+            let action = CarGroup.lastAction()
+            let entry = CarStatusEntry(date: Date(), snap: snap, available: CarGroup.available, action: action)
+            var entries = [entry]
+            if action != nil {
+                // 45 秒后把操作反馈条去掉（不用等人点开 App）
+                entries.append(CarStatusEntry(date: Date().addingTimeInterval(45), snap: snap,
+                                              available: CarGroup.available, action: nil))
+            }
+            let next = Date().addingTimeInterval(15 * 60)
+            completion(Timeline(entries: entries, policy: .after(next)))
+        }
     }
 }
 
@@ -57,17 +73,26 @@ private extension Color {
 private struct WidgetBg: View {
     var body: some View {
         ZStack {
-            LinearGradient(colors: [Color(hex: "#1F2331").opacity(0.80),
-                                    Color(hex: "#16161D").opacity(0.65)],
-                           startPoint: .top, endPoint: .bottom)
-            LinearGradient(colors: [Color.white.opacity(0.11),
-                                    Color.white.opacity(0.03),
-                                    Color.white.opacity(0)],
-                           startPoint: .top, endPoint: .bottom)
+            // 底色（安卓 body.liquid：#0A1024 → #131C3C → #0A1024）
+            LinearGradient(colors: [Color(hex: "#0A1024"), Color(hex: "#131C3C"), Color(hex: "#0A1024")],
+                           startPoint: .topLeading, endPoint: .bottomTrailing)
+            // 四个彩色光晕（安卓 liquid::before 的 radial-gradient）
+            RadialGradient(colors: [Color(hex: "#6094FF").opacity(0.82), .clear],
+                           center: UnitPoint(x: 0.18, y: 0.12), startRadius: 0, endRadius: 150)
+            RadialGradient(colors: [Color(hex: "#FF74C4").opacity(0.70), .clear],
+                           center: UnitPoint(x: 0.84, y: 0.18), startRadius: 0, endRadius: 140)
+            RadialGradient(colors: [Color(hex: "#40E2E0").opacity(0.58), .clear],
+                           center: UnitPoint(x: 0.74, y: 0.86), startRadius: 0, endRadius: 160)
+            RadialGradient(colors: [Color(hex: "#9E76FF").opacity(0.74), .clear],
+                           center: UnitPoint(x: 0.22, y: 0.80), startRadius: 0, endRadius: 150)
+            // 玻璃面板：薄白渐变 + 左上斜反光
+            LinearGradient(colors: [Color.white.opacity(0.20), Color.white.opacity(0.03), Color.white.opacity(0.06)],
+                           startPoint: .topLeading, endPoint: .bottomTrailing)
+                .opacity(0.75)
         }
         .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous)
-            .stroke(Color.white.opacity(0.17), lineWidth: 1))
+            .stroke(Color.white.opacity(0.28), lineWidth: 1))
     }
 }
 
@@ -104,6 +129,16 @@ struct CarStatusEntryView: View {
 
     var body: some View {
         content(entry.snap)
+            .overlay(alignment: .top) {
+                if let act = entry.action {
+                    Text(act)
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundColor(.white)
+                        .padding(.horizontal, 10).padding(.vertical, 4)
+                        .background(Color.black.opacity(0.55), in: Capsule())
+                        .padding(.top, 6)
+                }
+            }
             .widgetSurface()
     }
 
