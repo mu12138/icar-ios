@@ -13,6 +13,9 @@ struct iCarApp: App {
     var body: some Scene {
         WindowGroup {
             RootView()
+                .onOpenURL { url in
+                    Task { @MainActor in await CarURL.handle(url) }
+                }
         }
     }
 }

@@ -10,8 +10,14 @@ import WidgetKit
 /// 「先在 App 里打开一次 / 需要付费账号」的占位，App 本身不受影响。
 enum CarGroup {
     static let id = "group.cn.icar.native"
-    static var defaults: UserDefaults? { UserDefaults(suiteName: id) }
-    static var available: Bool { defaults != nil }
+    static var containerURL: URL? {
+        FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: id)
+    }
+    static var available: Bool { containerURL != nil }
+    static var defaults: UserDefaults? {
+        guard available else { return nil }
+        return UserDefaults(suiteName: id)
+    }
 
     private static let snapshotKey = "icar.statusSnapshot"
     private static let commandsKey = "icar.widgetCommands"

@@ -19,6 +19,15 @@ SwiftUI 写的车控 App，界面用 iOS 原生毛玻璃材质（`.ultraThinMate
 
 ## 更新记录
 
+### v1.11 (34)
+- **修复「只有打开同步车况的小组件、没有控车小组件」**：
+  - 恢复「快捷控车」小组件（2×2 四个按钮：解锁 / 锁车 / 空调 / 启动，深色毛玻璃同款皮肤）；
+  - 免费签名拿不到 App Group 时，小组件显示车况的占位文案说明原因，并整块可点打开 App；
+  - 新增 `carremote://` 深链：没 App Group 的包点小组件按钮 → 打开 App → 由 App 进程执行指令（App 里有 Keychain 登录态）；
+    有 App Group + iOS 17 时仍直接 `AppIntent` 控车不跳 App；
+  - 可用性改用 `FileManager.containerURL(forSecurityApplicationGroupIdentifier:)` 判断（没权限就是 nil，不再误判）；
+  - iOS 16 的点按走深链（Link），能点。
+
 ### v1.10 (33)
 - **小组件外观改成和安卓一致**（照安卓 `widget_car.xml` + `widget_bg.xml` 重做）：
   - 上半：左边油量大字 + % 小胶囊 + 续航，下面 120×4 进度条（#3D7BFF），再下面锁图标 + 已锁车/未锁车 · 时间；

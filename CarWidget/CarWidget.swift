@@ -110,12 +110,15 @@ struct CarStatusEntryView: View {
             VStack(spacing: 6) {
                 Image(systemName: "car.fill").font(.system(size: 26, weight: .semibold))
                     .foregroundColor(.white)
-                Text(entry.available ? "打开「岁岁长安」同步一次车况" : "需要付费开发者账号签名后，小组件才能读取 App 里的车况")
+                Text(entry.available
+                     ? "点一下打开「岁岁长安」同步车况"
+                     : "免费签名不支持小组件读取 App 数据\n点一下打开 App，用里面的快捷控车")
                     .font(.system(size: 11)).foregroundColor(Color(hex: "#98A0B0"))
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .widgetURL(CarURL.openApp())
             .widgetSurface()
         }
     }
@@ -149,6 +152,7 @@ struct CarStatusEntryView: View {
             }
             .frame(height: 46)
         }
+        .widgetURL(CarURL.openApp())
     }
 
     // MARK: 左上车况
@@ -233,25 +237,111 @@ struct CarStatusEntryView: View {
 
     @ViewBuilder
     private func slot(_ c: CarCommandOption) -> some View {
-        let icon = iconName(c)
-        if #available(iOS 17.0, *) {
+        if #available(iOS 17.0, *), entry.available {
             Button(intent: ControlCarIntent(command: c)) {
-                Image(systemName: icon)
-                    .font(.system(size: 20, weight: .medium))
-                    .foregroundColor(.white)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .contentShape(Rectangle())
+                slotLabel(c)
             }
             .buttonStyle(.plain)
+        } else if let url = CarURL.openURL(c.rawValue) {
+            // 免费签名没有 App Group：用深链打开 App，由 App 进程执行（App 里有 Keychain 登录态）
+            Link(destination: url) { slotLabel(c) }
         } else {
-            Image(systemName: icon)
-                .font(.system(size: 20, weight: .medium))
-                .foregroundColor(.white)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            slotLabel(c)
         }
     }
 
+    private func slotLabel(_ c: CarCommandOption) -> some View {
+        Image(systemName: iconName(c))
+            .font(.system(size: 20, weight: .medium))
+            .foregroundColor(.white)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .contentShape(Rectangle())
+    }
+
     private func iconName(_ c: CarCommandOption) -> String {
+        switch c {
+        case .unlock: return "lock.open.fill"
+        case .lock: return "lock.fill"
+        case .openWindow, .closeWindow, .windowSlit: return "rectangle.split.2x1"
+        case .sunroofTilt, .sunroofOpen, .sunroofClose: return "square.topthird.inset.filled"
+        case .findCar: return "location.fill"
+        case .engineOn, .engineOff: return "power"
+        case .flashLight: return "light.max"
+        case .acOn, .acOff: return "snowflake"
+        }
+    }
+}
+
+// MARK: - 小组件 2：快捷控车（四个按钮；没 App Group 时点按钮打开 App 执行）
+
+struct CarQuickWidget: Widget {
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: "CarQuickWidget", provider: CarStatusProvider()) { entry in
+            CarQuickEntryView(entry: entry)
+        }
+        .configurationDisplayName("快捷控车")
+        .description("解锁 / 锁车 / 空调 / 启动，四个快捷按钮")
+        .supportedFamilies([.systemSmall, .systemMedium])
+    }
+}
+
+struct CarQuickEntryView: View {
+    let entry: CarStatusEntry
+
+    private var cmds: [CarCommandOption] {
+        let list = CarGroup.commands().prefix(4).compactMap { CarCommandOption(rawValue: $0) }
+        return list.isEmpty ? [.unlock, .lock, .acOn, .engineOn] : Array(list)
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text(entry.snap?.carName.isEmpty == false ? (entry.snap?.carName ?? "") : "快捷控车")
+                    .font(.system(size: 14, weight: .bold))
+                    .foregroundColor(.white)
+                    .lineLimit(1)
+                Spacer()
+                if let s = entry.snap {
+                    Text(s.locked ? "已锁车" : "未锁车")
+                        .font(.system(size: 11)).foregroundColor(Color(hex: "#C9D2E3"))
+                }
+            }
+            LazyVGrid(columns: [GridItem(.flexible(), spacing: 6), GridItem(.flexible(), spacing: 6)], spacing: 6) {
+                ForEach(Array(cmds.enumerated()), id: \.offset) { item in
+                    quickButton(item.element)
+                }
+            }
+            Spacer(minLength: 0)
+        }
+        .widgetURL(CarURL.openApp())
+        .widgetSurface()
+    }
+
+    @ViewBuilder
+    private func quickButton(_ c: CarCommandOption) -> some View {
+        if #available(iOS 17.0, *), entry.available {
+            Button(intent: ControlCarIntent(command: c)) { label(c) }
+                .buttonStyle(.plain)
+        } else if let url = CarURL.openURL(c.rawValue) {
+            Link(destination: url) { label(c) }
+        } else {
+            label(c)
+        }
+    }
+
+    private func label(_ c: CarCommandOption) -> some View {
+        HStack(spacing: 5) {
+            Image(systemName: icon(c)).font(.system(size: 13, weight: .semibold))
+            Text(CarCommand.label(c.rawValue)).font(.system(size: 12, weight: .semibold))
+        }
+        .foregroundColor(.white)
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 8)
+        .background(Color.white.opacity(0.10), in: RoundedRectangle(cornerRadius: 10))
+        .contentShape(Rectangle())
+    }
+
+    private func icon(_ c: CarCommandOption) -> String {
         switch c {
         case .unlock: return "lock.open.fill"
         case .lock: return "lock.fill"
@@ -271,5 +361,6 @@ struct CarStatusEntryView: View {
 struct CarWidgetBundle: WidgetBundle {
     var body: some Widget {
         CarStatusWidget()
+        CarQuickWidget()
     }
 }
