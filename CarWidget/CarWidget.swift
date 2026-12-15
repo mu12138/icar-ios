@@ -82,6 +82,10 @@ private struct WidgetSurface: ViewModifier {
     }
 }
 
+private extension View {
+    func widgetSurface() -> some View { modifier(WidgetSurface()) }
+}
+
 // MARK: - 小组件（布局照安卓 widget_car.xml：上半车况 + 车模，下半四个图标按钮）
 
 struct CarStatusWidget: Widget {
