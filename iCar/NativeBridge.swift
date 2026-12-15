@@ -387,18 +387,38 @@ final class NativeBridge: NSObject {
         let custom = kvValue("icar.carName").trimmingCharacters(in: .whitespacesAndNewlines)
         let series = Store.get("seriesName") ?? ""
         s.carName = custom.isEmpty ? series : custom
-        s.modelKey = CarGroup.resolveModel(seriesCode: Store.get("seriesCode") ?? "", saved: kvValue("icar.carModel"))
-        s.paintKey = CarGroup.resolvePaint(kvValue("icar.paint"))
+        let model = CarGroup.resolveModel(seriesCode: Store.get("seriesCode") ?? "", saved: kvValue("icar.carModel"))
+        let paint = CarGroup.resolvePaint(kvValue("icar.paint"))
+        s.modelKey = model
+        s.paintKey = paint
         CarGroup.save(s)
+        CarGroup.setWidgetAppearance(model: model, paint: paint)   // 只在变了时刷新
         CarGroup.saveCarName(s.carName)
     }
 
-    /// 网页里换车模 / 车漆时只更新快照里的这两个字段并刷新小组件
+    /// 当前网页偏好里的车模 / 车漆（和 App 内 3D 车模用同一份 kv）
+    private func currentWidgetAppearance() -> (model: String, paint: String) {
+        (CarGroup.resolveModel(seriesCode: Store.get("seriesCode") ?? "", saved: kvValue("icar.carModel")),
+         CarGroup.resolvePaint(kvValue("icar.paint")))
+    }
+
+    /// 把车模/车漆写进 App Group 的独立 key 并同步快照字段；换车漆/车模时立刻刷新小组件
     private func syncWidgetAppearance() {
-        guard CarGroup.available, var s = CarGroup.load() else { return }
-        s.modelKey = CarGroup.resolveModel(seriesCode: Store.get("seriesCode") ?? "", saved: kvValue("icar.carModel"))
-        s.paintKey = CarGroup.resolvePaint(kvValue("icar.paint"))
-        CarGroup.save(s)
+        guard CarGroup.available else { return }
+        let ap = currentWidgetAppearance()
+        if var s = CarGroup.load() {
+            s.modelKey = ap.model
+            s.paintKey = ap.paint
+            CarGroup.saveQuiet(s)
+        }
+        let changed = CarGroup.setWidgetAppearance(model: ap.model, paint: ap.paint)
+        DebugLog.shared.add("小组件外观 \(ap.model)_\(ap.paint) 已变=\(changed ? "1" : "0")")
+    }
+
+    /// App 回前台时兜底再同步一次（防止切后台太快 kvSet 任务没跑完 / 旧快照里是旧车漆）
+    @MainActor
+    func syncWidgetAppearanceFromStore() {
+        syncWidgetAppearance()
     }
 
     private func statusPayload(_ d: [String: Any]) -> [String: Any] {

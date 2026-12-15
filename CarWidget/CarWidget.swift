@@ -70,9 +70,9 @@ private extension Color {
     }
 }
 
-/// 液态玻璃：透明底让壁纸透出来，只留中性白色高光与细亮边。
-/// 真正的折射/模糊由系统合成（小组件扩展拿不到壁纸，不能自己 backdrop-filter）；
-/// iOS 17+ 用 containerBackground 交给系统，iOS 26 上会按系统液态玻璃材质渲染。
+/// iOS 16 兜底的玻璃背景：透明底 + 中性白色高光与细亮边。
+/// iOS 17+ 走 `.containerBackground(.clear, for: .widget)`，由系统决定玻璃/壁纸效果
+/// （小组件扩展拿不到壁纸，不能自己 backdrop-filter）。
 private struct WidgetGlassBackdrop: View {
     var body: some View {
         ZStack {
@@ -105,7 +105,9 @@ private struct WidgetSurface: ViewModifier {
     @ViewBuilder
     func body(content: Content) -> some View {
         if #available(iOS 17.0, *) {
-            content.containerBackground(for: .widget) { WidgetGlassBackdrop() }
+            // 透明交给系统：iOS 17–25 直接透出壁纸；iOS 26/27 由系统画液态玻璃容器
+            // （系统会替换容器背景，自己再画一层渐变反而挡在玻璃后面显不透明）
+            content.containerBackground(.clear, for: .widget)
         } else {
             content.padding(14).background(WidgetGlassBackdrop())
         }
@@ -236,16 +238,21 @@ struct CarStatusEntryView: View {
         }
     }
 
-    // MARK: 车模（按车型 + 车漆取安卓预渲染图）
+    // MARK: 车模（按车型 + 车漆取 App 3D 车模渲染图）
 
-    @ViewBuilder
     private func carImage(_ s: CarGroup.Snapshot?) -> some View {
-        if let ui = Self.carImage(model: s?.modelKey ?? "c211", paint: s?.paintKey ?? "white") {
-            Image(uiImage: ui)
-                .resizable()
-                .scaledToFit()
-        } else {
-            Color.clear
+        // 车模/车漆优先读 App Group 的独立 key（App 换车漆/车模时写，组件自拉车况不会覆盖）；
+        // 升级后还没写过就退回快照里的字段
+        let ap = CarGroup.widgetAppearance(fallback: (model: s?.modelKey ?? "c211",
+                                                      paint: s?.paintKey ?? "white"))
+        return Group {
+            if let ui = Self.carImage(model: ap.model, paint: ap.paint) {
+                Image(uiImage: ui)
+                    .resizable()
+                    .scaledToFit()
+            } else {
+                Color.clear
+            }
         }
     }
 

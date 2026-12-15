@@ -22,6 +22,10 @@ enum CarGroup {
     private static let snapshotKey = "icar.statusSnapshot"
     private static let commandsKey = "icar.widgetCommands"
     private static let nameKey = "icar.widgetCarName"
+    // 车模/车漆单独存一份，别混在车况快照里：小组件自己拉车况重写快照时不会碰这两个 key，
+    // 免得跨进程读到的旧快照把刚换的车漆/车模覆盖回去。
+    private static let widgetModelKey = "icar.widgetModel"
+    private static let widgetPaintKey = "icar.widgetPaint"
 
     /// 小组件要显示的一份车况快照（字段照着网页 statusJson 挑，够小组件用就行）
     struct Snapshot: Codable {
@@ -103,15 +107,53 @@ enum CarGroup {
         }
     }
 
-    static func save(_ s: Snapshot) {
-        saveQuiet(s)
+    private static func requestReload() {
         WidgetCenter.shared.reloadAllTimelines()
+    }
+
+    /// 车况快照只在「显示内容真的变了」时才请求刷新（网页亮屏每 45 秒拉一次车况，
+    /// 每次都 reload 太频繁；只更新 updated 时间戳不算变化）
+    static func save(_ s: Snapshot) {
+        let prev = load()
+        saveQuiet(s)
+        guard let prev = prev else { requestReload(); return }
+        let changed = prev.carName != s.carName || prev.locked != s.locked || prev.online != s.online
+            || prev.time != s.time || prev.fuelPct != s.fuelPct || prev.liter != s.liter
+            || prev.range != s.range || prev.odo != s.odo || prev.acOn != s.acOn
+            || prev.acTemp != s.acTemp || prev.tempIn != s.tempIn || prev.tempOut != s.tempOut
+            || prev.modelKey != s.modelKey || prev.paintKey != s.paintKey
+        if changed { requestReload() }
     }
 
     /// 只写不刷新时间线（小组件自己的 TimelineProvider 里拉完车况用，避免 reload 循环）
     static func saveQuiet(_ s: Snapshot) {
         guard let d = defaults else { return }
         if let data = try? JSONEncoder().encode(s) { d.set(data, forKey: snapshotKey) }
+    }
+
+    // MARK: 小组件车模 / 车漆（独立 key，避免被小组件刷新快照覆盖）
+
+    /// 写小组件车模/车漆；只有真的变了才写盘并按需刷新（默认变了就立刻刷新，不走节流）
+    @discardableResult
+    static func setWidgetAppearance(model: String, paint: String, reload: Bool = true) -> Bool {
+        guard let d = defaults else { return false }
+        let changed = d.string(forKey: widgetModelKey) != model || d.string(forKey: widgetPaintKey) != paint
+        if changed {
+            d.set(model, forKey: widgetModelKey)
+            d.set(paint, forKey: widgetPaintKey)
+        }
+        if changed && reload { requestReload() }
+        return changed
+    }
+
+    /// 小组件渲染时取车型/车漆：优先独立 key；升级后还没写过就退回快照里的值
+    static func widgetAppearance(fallback: (model: String, paint: String)) -> (model: String, paint: String) {
+        let d = defaults
+        _ = d?.synchronize()
+        let m = d?.string(forKey: widgetModelKey) ?? fallback.model
+        let p = d?.string(forKey: widgetPaintKey) ?? fallback.paint
+        return (modelKeys.contains(m) ? m : fallback.model,
+                paintKeys.contains(p) ? p : fallback.paint)
     }
 
     // MARK: 操作反馈（小组件里显示「已下发 解锁」之类，官方叫 ActionFeedbackBanner）
@@ -134,7 +176,9 @@ enum CarGroup {
     }
 
     static func load() -> Snapshot? {
-        guard let d = defaults, let data = d.data(forKey: snapshotKey) else { return nil }
+        guard let d = defaults else { return nil }
+        _ = d.synchronize()
+        guard let data = d.data(forKey: snapshotKey) else { return nil }
         return try? JSONDecoder().decode(Snapshot.self, from: data)
     }
 

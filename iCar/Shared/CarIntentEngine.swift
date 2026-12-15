@@ -73,8 +73,10 @@ enum CarIntentEngine {
         snap.carName = CarGroup.carName().isEmpty
             ? (prev?.carName ?? (Store.get("carName") ?? ""))
             : CarGroup.carName()
-        snap.modelKey = prev?.modelKey ?? "c211"
-        snap.paintKey = prev?.paintKey ?? "white"
+        let ap = CarGroup.widgetAppearance(fallback: (model: prev?.modelKey ?? "c211",
+                                                      paint: prev?.paintKey ?? "white"))
+        snap.modelKey = ap.model
+        snap.paintKey = ap.paint
         CarGroup.save(snap)
         return snap
     }
@@ -88,8 +90,10 @@ enum CarIntentEngine {
         let prev = CarGroup.load()
         snap.carName = (prev?.carName.isEmpty == false ? prev!.carName : CarGroup.carName())
         if snap.carName.isEmpty { snap.carName = Store.get("carName") ?? "" }
-        snap.modelKey = prev?.modelKey ?? "c211"
-        snap.paintKey = prev?.paintKey ?? "white"
+        let ap = CarGroup.widgetAppearance(fallback: (model: prev?.modelKey ?? "c211",
+                                                      paint: prev?.paintKey ?? "white"))
+        snap.modelKey = ap.model
+        snap.paintKey = ap.paint
         CarGroup.saveQuiet(snap)
         return snap
     }

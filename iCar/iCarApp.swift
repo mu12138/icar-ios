@@ -21,6 +21,9 @@ struct iCarApp: App {
                 .onChange(of: scenePhase) { phase in
                     // 回到前台顺手刷一次车况并更新小组件快照（没登录会自动跳过）
                     if phase == .active {
+                        Task { @MainActor in
+                            NativeBridge.shared.syncWidgetAppearanceFromStore()
+                        }
                         Task { _ = try? await CarIntentEngine.refreshSnapshot() }
                     }
                 }
