@@ -1586,12 +1586,15 @@ function panoHide(id) {
  * 长安的照片 CDN 在 WKWebView 里直连会被 ATS/防盗链拦掉（表现为格子一片空白），
  * 交给 App 的 URLSession 去取再吐回来就正常了。
  */
-/** 接口偶尔给的是相对地址，补成官方域名再交给代理 */
+/** 图片地址归一：协议相对 //host 补 https:，反斜杠转正斜杠，纯相对路径补官方域名，无协议主机补 https:// */
 function absUrl(u) {
   if (!u) return '';
-  if (/^https?:/i.test(u)) return u;
-  if (u.charAt(0) === '/') return 'https://incallapi.changan.com.cn' + u;
-  return '';
+  let s = String(u).trim().replace(/\\/g, '/');
+  if (/^https?:\/\//i.test(s)) return s;
+  if (s.charAt(0) === '/' && s.charAt(1) === '/') return 'https:' + s;
+  if (s.charAt(0) === '/') return 'https://incallapi.changan.com.cn' + s;
+  if (/^[a-z][a-z0-9+.-]*:/i.test(s)) return '';      // data:/file: 等其它协议不走代理
+  return 'https://' + s;
 }
 
 /** 缩略图没有就用原图（有的车型只回 url） */
@@ -1627,7 +1630,8 @@ function cellHtml(it) {
   const full = absUrl(it.url);
   const thumb = absUrl(it.thumb) || full;
   const directAttr = thumb.replace(/"/g, '&quot;');
-  return `<div class="pano-cell" data-url="${imgSrc(it.url)}" data-id="${it.id || ''}"
+  const fullAttr = full.replace(/"/g, '&quot;');
+  return `<div class="pano-cell" data-url="${imgSrc(it.url)}" data-full="${fullAttr}" data-id="${it.id || ''}"
       data-name="${it.name || ''}" data-task="${it.taskId || ''}">
     <img src="${imgSrc(thumb)}" data-direct="${directAttr}" loading="lazy" alt=""
          onerror="panoImgFail(this)">
@@ -1715,8 +1719,25 @@ function bindLightbox(root, allowHide) {
     el.addEventListener('pointercancel', () => { clearTimeout(lp); });
     el.onclick = e => {
       if (swallow) { e.preventDefault(); e.stopPropagation(); return; }
-      $('lightbox-img').src = el.dataset.url;
-      $('lightbox').classList.add('show');
+      const im = $('lightbox-img');
+      const proxied = el.dataset.url || '';
+      const full = el.dataset.full || '';
+      const direct = /^https?:/i.test(full) ? full : '';
+      // 官方 App 是直连；先直连，失败再走本机 __img 代理，代理再失败才报错（别只剩一个问号）
+      if (!direct && !proxied) { toast('照片地址为空', 'err'); return; }
+      let stage = 0;
+      im.dataset.stage = '0';
+      im.onerror = () => {
+        stage++;
+        im.dataset.stage = String(stage);
+        if (stage === 1 && direct && proxied) { im.src = proxied; return; }
+        im.removeAttribute('src');
+        toast('照片加载失败：' + (full || '地址为空').slice(0, 80), 'err');
+      };
+      const lb = $('lightbox');
+      lb.classList.remove('show');
+      im.src = direct || proxied;
+      lb.classList.add('show');
     };
   });
 }

@@ -19,7 +19,7 @@
 
 ## 当前版本
 
-`1.13`（build 36）。改动必须升版本号，**四个字段一起改**（`release-ios.sh` 会自动改）：
+`1.14`（build 37）。改动必须升版本号，**四个字段一起改**（`release-ios.sh` 会自动改）：
 
 ```
 project.yml:  MARKETING_VERSION / CURRENT_PROJECT_VERSION

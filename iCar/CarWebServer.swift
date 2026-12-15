@@ -167,6 +167,7 @@ final class CarWebServer {
         }
         guard !raw.isEmpty, let url = URL(string: raw),
               let scheme = url.scheme?.lowercased(), scheme == "http" || scheme == "https" else {
+            DebugLog.shared.add("照片代理拒绝：非 http(s) 地址 \(raw.prefix(120))")
             sendText(conn, status: "400 Bad Request", text: "bad url")
             return
         }
@@ -177,7 +178,7 @@ final class CarWebServer {
         let box = conn
         func fire(_ withReferer: Bool) {
             var req = URLRequest(url: url)
-            req.timeoutInterval = 20
+            req.timeoutInterval = 60   // 360 全景原图可能几十 MB，20 秒会超时
             req.setValue("Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 "
                          + "(KHTML, like Gecko) Mobile/15E148", forHTTPHeaderField: "User-Agent")
             req.setValue("image/avif,image/webp,image/apng,image/*,*/*;q=0.8", forHTTPHeaderField: "Accept")
