@@ -19,6 +19,12 @@ SwiftUI 写的车控 App，界面用 iOS 原生毛玻璃材质（`.ultraThinMate
 
 ## 更新记录
 
+### v1.19 (42)
+- **修网页→原生同步车模/车漆时的旧值问题**：`choosePaint` 直接传新选的 `p.k`、`chooseModel`
+  直接传选的车型 key（自动识别时用 `detectModelKey(api.state().seriesCode)` 算好），不再在
+  `Native.kvSet` 之后立刻用 `Native.kvGet` 读回（kvSet 是异步消息，kvGet 可能还是旧值）。
+  `Native.widgetLook(model, paint)` 拿到的就是最终新外观，立刻写 App Group 并刷新小组件。
+
 ### v1.18 (41)
 - **修换车漆/车模小组件不同步**：网页 `choosePaint`/`chooseModel` 直接调新桥方法
   `Native.widgetLook(model, paint)`，原生立刻写 App Group 独立 key（`icar.widgetModel/icar.widgetPaint`）、

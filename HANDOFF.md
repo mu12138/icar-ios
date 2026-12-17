@@ -1,6 +1,6 @@
 # 交接：岁岁长安 · iOS 原生版（2026-12-15）
 
-> 文档版本：2026-12-17（对应 App **1.18 / 41**）
+> 文档版本：2026-12-17（对应 App **1.19 / 42**）
 > 新会话先读这篇，再读同目录 `AGENTS.md`。读完就能干活，不用问上下文。
 
 ---
@@ -15,7 +15,7 @@ iOS 客户端是个**原生外壳**：界面用安卓那套网页（`iCar/WebUI`
 
 | 项 | 值 |
 |---|---|
-| 版本 | **1.18 (41)**（`project.yml` 四个字段一起改，`release-ios.sh` 会自动改；CarWidget 也各有一份） |
+| 版本 | **1.19 (42)**（`project.yml` 四个字段一起改，`release-ios.sh` 会自动改；CarWidget 也各有一份） |
 | 最低系统 | **iOS 16.0**（`deploymentTarget.iOS`；所有后续版本都不许上调，出包后核 Info.plist） |
 | 仓库 | `https://github.com/mu12138/icar-ios`（main，**必须公开**，见 §7） |
 | 出包落点 | `/1000/AI/icar-mod/分享/`、夸克「iOS 测试版」（ipa）；zip 流程见 §5 |
@@ -58,6 +58,9 @@ iOS 客户端是个**原生外壳**：界面用安卓那套网页（`iCar/WebUI`
   小组件透明背景，选空白桌面截图拖框裁成 2.14:1 → `Native.setWidgetBg(dataUrl)` 存 App Group
   `widget-bg.jpg` → `CarStatusEntry.bgData` → `containerBackground` 里 `WidgetBackdrop` 铺图；
   `Native.clearWidgetBg()` 清除。WebHashes 已回写。
+- **v1.19 (42)**：修 `Native.widgetLook` 传旧值 —— `Native.kvSet` 是异步消息，紧接着 `Native.kvGet`
+  可能读回旧值；`choosePaint` 改传 `p.k`，`chooseModel` 传所选 key（auto 用 seriesCode 现算），
+  `notifyWidgetLook(model, paint)` 参数显式传。WebHashes 已回写。
 
 ## 3. 目录
 
@@ -141,6 +144,7 @@ iOS 客户端是个**原生外壳**：界面用安卓那套网页（`iCar/WebUI`
   影响）、再 WebP、最后 `<model>.png`。**v1.18 起网页 `choosePaint/chooseModel` 直接调桥
   `Native.widgetLook(model, paint)`**（`NativeBridge.handle` case `widgetLook` → `applyWidgetAppearance`：
   写独立 key + 快照 + reload），不再依赖 kv 落盘/车况刷新；`chooseModel` 发通知后 250ms 再 reload。
+  v1.19 起 `notifyWidgetLook(model, paint)` 显式传新值（不在 kvSet 后立刻 kvGet 读回，避免异步消息旧值）。
 - **数据**：App Group `group.cn.icar.native` 存 `CarGroup.Snapshot`（`icar.statusSnapshot`，Codable JSON）、
   `CarGroup.commands`、车名、操作反馈，以及车模/车漆独立 key。App 每次 status 组装（`NativeBridge.syncWidget`）
   写快照；`CarGroup.save` 只在显示内容真的变了时才 reload（网页亮屏每 45 秒拉一次车况，无变化不刷新），

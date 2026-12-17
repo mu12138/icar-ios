@@ -158,17 +158,22 @@ window.CAR_MODEL_FILE = currentModelFile();
 window.CAR_PAINT = paintOf(paintKey()).hex;
 
 // 换车漆/车模时把最终外观直接告诉原生：立刻写 App Group 并刷新小组件，不等下一次车况刷新
-function notifyWidgetLook() {
+// 注意传明确的新值：刚 Native.kvSet 完马上 Native.kvGet 可能还是旧值（消息是异步的）
+function notifyWidgetLook(model, paint) {
   if (!hasNative) return;
   try {
-    if (typeof Native.widgetLook === 'function') Native.widgetLook(currentModelKey(), paintKey());
+    if (typeof Native.widgetLook === 'function') Native.widgetLook(model, paint);
   } catch (e) {}
 }
 
 function chooseModel(key) {
   if (key === 'auto') store.del(MODEL_KEY);
   else store.set(MODEL_KEY, key);
-  notifyWidgetLook();
+  let autoKey = 'c211';
+  if (key === 'auto') {
+    try { autoKey = detectModelKey(api.state().seriesCode) || 'c211'; } catch (e) {}
+  }
+  notifyWidgetLook(key === 'auto' ? autoKey : key, paintKey());
   // 留一点时间让原生桥收完外观消息再刷新页面
   setTimeout(() => location.reload(), 250);
 }
@@ -230,7 +235,7 @@ function choosePaint(k) {
   window.CAR_PAINT = p.hex;
   if (window.vehicle3D && window.vehicle3D.applyPaint) window.vehicle3D.applyPaint(p.hex);
   renderPaintRow();
-  notifyWidgetLook();
+  notifyWidgetLook(currentModelKey(), p.k);
 }
 
 
