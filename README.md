@@ -19,6 +19,17 @@ SwiftUI 写的车控 App，界面用 iOS 原生毛玻璃材质（`.ultraThinMate
 
 ## 更新记录
 
+### v1.17 (40)
+- **再修「小组件车模/车漆不跟 App 变」**：
+  - 车模/车漆改为在 `TimelineProvider` 里解析好写进 `CarStatusEntry`（`model` / `paint` 字段），
+    SwiftUI 视图渲染时不再去读 App Group（渲染可能不在扩展进程，读不到时只会显示 fallback）。
+  - App Group 每次写快照/车模车漆后先 `synchronize()` 落盘，再 `reloadAllTimelines()`，避免
+    刷新请求和写入赛跑读到旧值。
+  - 小组件车模资源补齐 13 车型 × 6 车漆共 78 张 PNG（另 13 张白漆 `<model>.png` 兜底），
+    组件**优先 PNG**、WebP 只作旧资源兜底；`scripts/gen-widget-cars.js` 改为输出 PNG。
+- 透明：沿用 v1.16 的 iOS 17+ `.containerBackground(.clear, for: .widget)`；iOS 26/27 桌面组件
+  由系统套液态玻璃容器，公开 API 拿不掉（壁纸完全透出做不到，系统「清透」外观由用户在桌面定制里选）。
+
 ### v1.16 (39)
 - **修小组件车模/车漆不跟 App 变**：
   - 车模/车漆从 `CarGroup.Snapshot` 里拆出来，改成 App Group 独立 key（`icar.widgetModel` / `icar.widgetPaint`）；

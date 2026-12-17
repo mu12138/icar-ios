@@ -128,7 +128,10 @@ enum CarGroup {
     /// 只写不刷新时间线（小组件自己的 TimelineProvider 里拉完车况用，避免 reload 循环）
     static func saveQuiet(_ s: Snapshot) {
         guard let d = defaults else { return }
-        if let data = try? JSONEncoder().encode(s) { d.set(data, forKey: snapshotKey) }
+        if let data = try? JSONEncoder().encode(s) {
+            d.set(data, forKey: snapshotKey)
+            _ = d.synchronize()   // 写盘后再 reload，别让组件进程读到旧值
+        }
     }
 
     // MARK: 小组件车模 / 车漆（独立 key，避免被小组件刷新快照覆盖）
@@ -141,6 +144,7 @@ enum CarGroup {
         if changed {
             d.set(model, forKey: widgetModelKey)
             d.set(paint, forKey: widgetPaintKey)
+            _ = d.synchronize()   // 先落盘再 reload，避免刷新请求和写入赛跑
         }
         if changed && reload { requestReload() }
         return changed

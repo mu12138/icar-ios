@@ -1,6 +1,6 @@
 # 交接：岁岁长安 · iOS 原生版（2026-12-15）
 
-> 文档版本：2026-12-15（对应 App **1.16 / 39**）
+> 文档版本：2026-12-17（对应 App **1.17 / 40**）
 > 新会话先读这篇，再读同目录 `AGENTS.md`。读完就能干活，不用问上下文。
 
 ---
@@ -15,7 +15,7 @@ iOS 客户端是个**原生外壳**：界面用安卓那套网页（`iCar/WebUI`
 
 | 项 | 值 |
 |---|---|
-| 版本 | **1.16 (39)**（`project.yml` 四个字段一起改，`release-ios.sh` 会自动改；CarWidget 也各有一份） |
+| 版本 | **1.17 (40)**（`project.yml` 四个字段一起改，`release-ios.sh` 会自动改；CarWidget 也各有一份） |
 | 最低系统 | **iOS 16.0**（`deploymentTarget.iOS`；所有后续版本都不许上调，出包后核 Info.plist） |
 | 仓库 | `https://github.com/mu12138/icar-ios`（main，**必须公开**，见 §7） |
 | 出包落点 | `/1000/AI/icar-mod/分享/`、夸克「iOS 测试版」（ipa）；zip 流程见 §5 |
@@ -48,6 +48,9 @@ iOS 客户端是个**原生外壳**：界面用安卓那套网页（`iCar/WebUI`
   `icar.widgetModel/icar.widgetPaint`（小组件自拉车况不会覆盖），组件渲染优先读独立 key；车况快照
   显示内容变了才 reload，车模/车漆变化立即刷新；App 回前台兜底同步。小组件背景 iOS 17+ 改
   `.containerBackground(.clear, for: .widget)`（不自绘渐变）；iOS 26/27 系统玻璃容器仍无法透出壁纸。
+- **v1.17 (40)**：车模/车漆在 `TimelineProvider` 里解析后写进 `CarStatusEntry.model/paint`，视图渲染阶段
+  不再读 App Group；App Group 写入后先 `synchronize()` 再 reload；小组件车模资源补齐 78 张 PNG 并优先 PNG
+  （WebP 仅兜底），生成脚本改为输出 PNG。`update/version.json` 已按用户要求推 code=37 / 1.14 更新条。
 
 ## 3. 目录
 
@@ -112,15 +115,18 @@ iOS 客户端是个**原生外壳**：界面用安卓那套网页（`iCar/WebUI`
   （公开 API 拿不掉，`containerBackground` 里画的东西会被系统背景替换），所以「壁纸完全透出」做不到，
   看到的是系统玻璃。iOS 16 走 `.padding(14).background(WidgetGlassBackdrop())` 兜底
   （透明底 + 中性白高光 + 细亮边，无彩色光晕）。
-- **车模**：`CarWidget/car/<model>_<paint>.webp` 是 `scripts/gen-widget-cars.js` 用 App 的
-  `iCar/WebUI/js/viewer3d.js` + `iCar/CarWeb/3D/*.glb` + 6 种车漆离线渲染的透明底图（13 车型 × 6 车漆，
-  与 App 内同一个相机角度/灯光/车漆 hex）；改车模/车漆列表或配色后重跑脚本。车型车漆来自
-  `icar.carModel` / `icar.paint`（`CarGroup.resolveModel/resolvePaint`）。**v1.16 起单独存 App Group
-  key `icar.widgetModel` / `icar.widgetPaint`**（`CarGroup.setWidgetAppearance` / `widgetAppearance`），
-  小组件渲染优先读它、没有才退回快照里的 `modelKey/paintKey`；网页 `kvSet` 改这两个键时
+- **车模**：`CarWidget/car/<model>_<paint>.png`（78 张）+ `<model>.png`（白漆兜底）是
+  `scripts/gen-widget-cars.js` 用 App 的 `iCar/WebUI/js/viewer3d.js` + `iCar/CarWeb/3D/*.glb` + 6 种车漆
+  离线渲染的透明底图（13 车型 × 6 车漆，与 App 内同一个相机角度/灯光/车漆 hex）；旧的 `*.webp` 只作兜底。
+  改车模/车漆列表或配色后重跑脚本。车型车漆来自 `icar.carModel` / `icar.paint`
+  （`CarGroup.resolveModel/resolvePaint`）。**v1.16 起单独存 App Group key `icar.widgetModel` /
+  `icar.widgetPaint`**（`CarGroup.setWidgetAppearance` / `widgetAppearance`）；网页 `kvSet` 改这两个键时
   `NativeBridge.syncWidgetAppearance()` 立刻写独立 key 并强制 reload（只变了才刷），组件自己
   `refreshSnapshotQuiet` 重写快照不会再把旧车漆盖回来；App 回前台
-  `NativeBridge.syncWidgetAppearanceFromStore()` 兜底同步一次。
+  `NativeBridge.syncWidgetAppearanceFromStore()` 兜底同步一次。**v1.17 起车模/车漆在
+  `TimelineProvider` 里解析并写进 `CarStatusEntry.model/paint`**，视图渲染时不再读 App Group（避免渲染阶段
+  读不到）；App Group 写入后先 `synchronize()` 再 reload。组件取图优先 PNG（`UIImage` 对 WebP 支持受系统版本
+  影响）、再 WebP、最后 `<model>.png`。
 - **数据**：App Group `group.cn.icar.native` 存 `CarGroup.Snapshot`（`icar.statusSnapshot`，Codable JSON）、
   `CarGroup.commands`、车名、操作反馈，以及车模/车漆独立 key。App 每次 status 组装（`NativeBridge.syncWidget`）
   写快照；`CarGroup.save` 只在显示内容真的变了时才 reload（网页亮屏每 45 秒拉一次车况，无变化不刷新），
@@ -217,6 +223,11 @@ cd /1000/AI/icar-mod/ios-native
 - **小组件车模/车漆别只存在 `CarGroup.Snapshot` 里**：组件自己的 `refreshSnapshotQuiet` 会用
   快照里旧的 `prev.modelKey/paintKey` 重写整份快照，容易把刚换的车漆/车模盖回去；v1.16 起用独立
   App Group key `icar.widgetModel/icar.widgetPaint`，组件渲染优先读它。
+- **SwiftUI 小组件视图体里别读 App Group**：渲染阶段不一定在扩展进程里跑，读不到只会走 fallback；
+  v1.17 起先把车模/车漆解析进 `CarStatusEntry`（`model` / `paint`），视图只用 entry 里的值。
+  另外 App Group 写完先 `synchronize()` 再 `reloadAllTimelines()`，避免刷新请求先到读到旧值。
+- **小组件车模优先用 PNG**：`UIImage` 对 WebP 的支持随系统版本/环境有差异，v1.17 起随包带 78 张
+  `<model>_<paint>.png`，代码 PNG → WebP → `<model>.png` 兜底。
 - **别在每次 status 都 `reloadAllTimelines`**：网页亮屏每 45 秒拉一次车况，`CarGroup.save` 现在对比
   旧快照，显示内容（车况/车名/车模车漆等）真变了才 reload；外观变化单独走 `setWidgetAppearance` 立即刷新。
 - **iOS 26/27 桌面小组件透明不了**：系统强制套液态玻璃容器，`.containerBackground(.clear)` 会被系统

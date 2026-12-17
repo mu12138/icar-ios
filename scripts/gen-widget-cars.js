@@ -2,11 +2,10 @@
 // 用 App 里的 3D 车模（WebUI 的 viewer3d.js + GLB + 车漆）离线渲染小组件车模图，
 // 让小组件和 App 内 3D 车模的车型/视角/车漆保持一致。
 //
-// 用法：node scripts/gen-widget-cars.js [--model c211] [--out DIR] [--png]
-//   默认输出到 CarWidget/car/<model>_<paint>.webp 与 <model>.png（白漆）
+// 用法：node scripts/gen-widget-cars.js [--model c211] [--out DIR]
+//   默认输出到 CarWidget/car/<model>_<paint>.png 与 <model>.png（白漆）
 //   --model  只渲染一个车型（调试用）
 //   --out    输出到别的目录（调试用，不动仓库）
-//   --png    额外保留 png 原图到 <out>/png/
 //
 // 跑完自己关 chromium 和静态服务。
 
@@ -28,7 +27,6 @@ const argv = process.argv.slice(2);
 const argOf = (name) => { const i = argv.indexOf(name); return i >= 0 ? argv[i + 1] : null; };
 const ONLY_MODEL = argOf('--model');
 const OUT = argOf('--out') || path.join(ROOT, 'CarWidget', 'car');
-const KEEP_PNG = argv.includes('--png');
 const RAW = fs.mkdtempSync(path.join(os.tmpdir(), 'ios-widget-cars-'));
 const PORT = 8139;
 const CDP_PORT = 9339;
@@ -88,12 +86,12 @@ function getJson(url) {
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 
-// 统一裁剪掉透明留白（所有车型用同一个裁切框，保持相对大小），再存 WebP / 兜底 PNG
+// 统一裁剪掉透明留白（所有车型用同一个裁切框，保持相对大小），存 PNG（白漆另存 <model>.png 兜底）
 function cropAndWrite() {
   const py = String.raw`
 from PIL import Image
 import glob, os, sys
-src, out, keep = sys.argv[1], sys.argv[2], sys.argv[3] == '1'
+src, out = sys.argv[1], sys.argv[2]
 files = sorted(glob.glob(os.path.join(src, '*.png')))
 if not files: raise SystemExit('no raw renders')
 box = [10**9, 10**9, 0, 0]
@@ -104,19 +102,17 @@ for f in files:
 pad = 8
 box = (max(0, box[0]-pad), max(0, box[1]-pad), box[2]+pad, box[3]+pad)
 os.makedirs(out, exist_ok=True)
-if keep: os.makedirs(os.path.join(out, 'png'), exist_ok=True)
 for f in files:
     name = os.path.basename(f)[:-4]
     im = Image.open(f).crop(box)
-    im.save(os.path.join(out, name + '.webp'), 'WEBP', quality=92, method=6)
-    if keep:
-        im.save(os.path.join(out, 'png', name + '.png'), 'PNG')
+    # 小组件优先加载 PNG（UIImage 对 WebP 的支持受系统版本影响）；WebP 仅作旧资源兜底，不再重新生成
+    im.save(os.path.join(out, name + '.png'), 'PNG')
     if name.endswith('_white'):
         im.save(os.path.join(out, name[:-6] + '.png'), 'PNG')
 print('cropped: %d files, box=%s' % (len(files), box))
 `;
-  const r = require('child_process').spawnSync('python3', ['-c', py, RAW, OUT, KEEP_PNG ? '1' : '0'], { stdio: 'inherit' });
-  if (r.status !== 0) throw new Error('裁剪/转码失败');
+  const r = require('child_process').spawnSync('python3', ['-c', py, RAW, OUT], { stdio: 'inherit' });
+  if (r.status !== 0) throw new Error('裁剪失败');
 }
 
 (async () => {

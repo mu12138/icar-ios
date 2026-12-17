@@ -10,9 +10,18 @@ struct CarStatusEntry: TimelineEntry {
     let snap: CarGroup.Snapshot?
     let available: Bool
     var action: String? = nil
+    // 车模/车漆在 extension 里解析好放进 entry；SwiftUI 视图渲染时不再读 App Group
+    var model: String = "c211"
+    var paint: String = "white"
 }
 
 struct CarStatusProvider: TimelineProvider {
+    /// 车模/车漆：独立 key 优先（App 换车漆/车模时写），没有就退回快照里的字段
+    private func appearance(_ snap: CarGroup.Snapshot?) -> (model: String, paint: String) {
+        CarGroup.widgetAppearance(fallback: (model: snap?.modelKey ?? "c211",
+                                             paint: snap?.paintKey ?? "white"))
+    }
+
     func placeholder(in context: Context) -> CarStatusEntry {
         var s = CarGroup.Snapshot()
         s.carName = "逸动 PLUS"
@@ -25,12 +34,14 @@ struct CarStatusProvider: TimelineProvider {
         s.odo = 12345
         s.modelKey = "c211"
         s.paintKey = "white"
-        return CarStatusEntry(date: Date(), snap: s, available: true)
+        return CarStatusEntry(date: Date(), snap: s, available: true, model: "c211", paint: "white")
     }
 
     func getSnapshot(in context: Context, completion: @escaping (CarStatusEntry) -> Void) {
         let snap = CarGroup.load()
-        completion(CarStatusEntry(date: Date(), snap: snap, available: CarGroup.available))
+        let ap = appearance(snap)
+        completion(CarStatusEntry(date: Date(), snap: snap, available: CarGroup.available,
+                                  model: ap.model, paint: ap.paint))
     }
 
     func getTimeline(in context: Context, completion: @escaping (Timeline<CarStatusEntry>) -> Void) {
@@ -42,13 +53,17 @@ struct CarStatusProvider: TimelineProvider {
             if stale && CarIntentEngine.loggedIn() {
                 if let fresh = try? await CarIntentEngine.refreshSnapshotQuiet() { snap = fresh }
             }
+            // 拉完车况再解析车模/车漆，避免用刷新前的旧值
+            let ap = appearance(snap)
             let action = CarGroup.lastAction()
-            let entry = CarStatusEntry(date: Date(), snap: snap, available: CarGroup.available, action: action)
+            let entry = CarStatusEntry(date: Date(), snap: snap, available: CarGroup.available,
+                                       action: action, model: ap.model, paint: ap.paint)
             var entries = [entry]
             if action != nil {
                 // 45 秒后把操作反馈条去掉（不用等人点开 App）
                 entries.append(CarStatusEntry(date: Date().addingTimeInterval(45), snap: snap,
-                                              available: CarGroup.available, action: nil))
+                                              available: CarGroup.available, action: nil,
+                                              model: ap.model, paint: ap.paint))
             }
             let next = Date().addingTimeInterval(15 * 60)
             completion(Timeline(entries: entries, policy: .after(next)))
@@ -159,7 +174,7 @@ struct CarStatusEntryView: View {
                 }
                 HStack {
                     Spacer(minLength: 0)
-                    carImage(s)
+                    carImage(entry.model, entry.paint)
                         .frame(width: 165, height: 112)
                 }
             }
@@ -240,27 +255,23 @@ struct CarStatusEntryView: View {
 
     // MARK: 车模（按车型 + 车漆取 App 3D 车模渲染图）
 
-    private func carImage(_ s: CarGroup.Snapshot?) -> some View {
-        // 车模/车漆优先读 App Group 的独立 key（App 换车漆/车模时写，组件自拉车况不会覆盖）；
-        // 升级后还没写过就退回快照里的字段
-        let ap = CarGroup.widgetAppearance(fallback: (model: s?.modelKey ?? "c211",
-                                                      paint: s?.paintKey ?? "white"))
-        return Group {
-            if let ui = Self.carImage(model: ap.model, paint: ap.paint) {
-                Image(uiImage: ui)
-                    .resizable()
-                    .scaledToFit()
-            } else {
-                Color.clear
-            }
+    @ViewBuilder
+    private func carImage(_ model: String, _ paint: String) -> some View {
+        if let ui = Self.carImage(model: model, paint: paint) {
+            Image(uiImage: ui)
+                .resizable()
+                .scaledToFit()
+        } else {
+            Color.clear
         }
     }
 
     static func carImage(model: String, paint: String) -> UIImage? {
         let b = Bundle.main
-        if let u = b.url(forResource: "\(model)_\(paint)", withExtension: "webp"),
-           let img = UIImage(contentsOfFile: u.path) { return img }
+        // 优先 PNG（所有 13 车型 × 6 车漆都随包带 PNG；WebP 只作旧资源兜底）
         if let u = b.url(forResource: "\(model)_\(paint)", withExtension: "png"),
+           let img = UIImage(contentsOfFile: u.path) { return img }
+        if let u = b.url(forResource: "\(model)_\(paint)", withExtension: "webp"),
            let img = UIImage(contentsOfFile: u.path) { return img }
         if let u = b.url(forResource: model, withExtension: "png") { return UIImage(contentsOfFile: u.path) }
         return nil
