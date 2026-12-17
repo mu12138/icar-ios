@@ -1,9 +1,9 @@
 {
-  "code": 37,
-  "version": "1.14",
-  "url": "https://pan.quark.cn/s/99af162ad542",
+  "code": 53,
+  "version": "1.30",
+  "url": "https://github.com/mu12138/icar-ios/releases/latest/download/iCar-unsigned.ipa",
   "code_text": "",
-  "note": "修复360照片无法单击打开问题",
+  "note": "小组件车模车漆颜色同步，新增小组件二次确认开关，小组件背景颜色可选",
   "notice": "本 APP 至始至终免费提供。如你是收费购买，请联系购买处退款、举报。原作者抖音主页在右侧按钮。",
   "notice_url": "https://v.douyin.com/V-ceQdCsRA4/",
   "notice_btn": "作者抖音主页"
