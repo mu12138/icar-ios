@@ -78,7 +78,12 @@ final class NativeBridge: NSObject {
         state:    function () { return call('state'); },
         kvGet:    function (k) { return call('kvGet', [k]); },
         kvSet:    function (k, v) { send('kvSet', [k, v]); },
-        widgetLook: function (model, paint, manual) { send('widgetLook', [model, paint, manual || '0']); },
+        widgetLook: function (model, paint, manual, cb) {
+          var a = [model, paint, manual || '0'];
+          if (cb) a.push(cb);
+          send('widgetLook', a);
+        },
+        widgetGroup: function () { return call('widgetGroup'); },
         setWidgetBg: function (dataUrl) { send('setWidgetBg', [dataUrl]); },
         clearWidgetBg: function () { send('clearWidgetBg', []); },
         widgetConfirm: function (on) { send('widgetConfirm', [on ? '1' : '0']); },
@@ -133,6 +138,7 @@ final class NativeBridge: NSObject {
             let k = args.first as? String ?? ""
             return kvValue(k)
         case "version": return versionString()
+        case "widgetGroup": return CarGroup.available ? "1" : "0"
         case "pinCode": return Store.get("pinCode") ?? ""
         case "acDiag": return lastAcLog
         case "accepted": return gate.bool(forKey: "ok") ? "true" : "false"
@@ -197,11 +203,14 @@ final class NativeBridge: NSObject {
         case "widgetLook":
             // 网页把最终要显示的车模/车漆直接传过来（不依赖 kv 落盘/读回，少一层时序问题）
             // 第三个参数 manual=1 表示 App 里手动指定了小组件外观（自动同步不再覆盖）
+            // 可选第四个参数是回调 id：成功 ok=true，没 App Group 则 ok=false,msg=no-app-group
             let lookModel = args.first as? String ?? ""
             let lookPaint = args.count > 1 ? (args[1] as? String ?? "") : ""
             let manual = args.count > 2 ? (args[2] as? String ?? "0") : "0"
+            let wcb = args.count > 3 ? (args[3] as? String ?? "") : ""
             CarGroup.setWidgetManual(manual == "1")
-            applyWidgetAppearance(model: lookModel, paint: lookPaint)
+            let ok = applyWidgetAppearance(model: lookModel, paint: lookPaint)
+            if !wcb.isEmpty { send(wcb, ok: ok, msg: ok ? "ok" : "no-app-group") }
             return
         case "setWidgetBg":
             // 网页裁好的空白桌面截图区域（data:image/jpeg;base64,...），存 App Group 当小组件背景
@@ -450,8 +459,12 @@ final class NativeBridge: NSObject {
     }
 
     /// 把车模/车漆写进 App Group 的独立 key 并同步快照字段；换车漆/车模时立刻刷新小组件
-    private func applyWidgetAppearance(model: String, paint: String) {
-        guard CarGroup.available else { return }
+    @discardableResult
+    private func applyWidgetAppearance(model: String, paint: String) -> Bool {
+        guard CarGroup.available else {
+            DebugLog.shared.add("小组件外观 \(model)_\(paint) 写入失败：App Group 不可用")
+            return false
+        }
         let m = CarGroup.resolveModel(seriesCode: Store.get("seriesCode") ?? "", saved: model)
         let p = CarGroup.resolvePaint(paint)
         if var s = CarGroup.load() {
@@ -461,6 +474,7 @@ final class NativeBridge: NSObject {
         }
         let changed = CarGroup.setWidgetAppearance(model: m, paint: p)
         DebugLog.shared.add("小组件外观 \(m)_\(p) 已变=\(changed ? "1" : "0")")
+        return true
     }
 
     private func syncWidgetAppearance() {

@@ -19,6 +19,18 @@ SwiftUI 写的车控 App，界面用 iOS 原生毛玻璃材质（`.ultraThinMate
 
 ## 更新记录
 
+### v1.22 (45)
+- **修车型缩略图变问号**：`小组件外观` 和原有 `车辆外观` 两个界面里的车型缩略图（`3D/thumbs/*.jpg`）
+  在真机 WKWebView 里没加载出来。改成把 13 张小图（约 104KB）**以 base64 内嵌进 app.js**
+  （`MODEL_THUMBS`），不再依赖本地 HTTP 请求，也不再 `loading="lazy"`；两处 `<img>` 都用内嵌图。
+- **小组件外观同步诊断**：
+  - `Native.widgetLook(model, paint, manual, cb)` 支持回调：写入成功后 `小组件外观` 界面底部显示
+    「已写入」；如果当前签名没有 App Group，会显示「写入失败：当前签名没有 App Group，小组件读不到
+    App 的数据」。
+  - 新增同步桥 `Native.widgetGroup()`（`widgetGroup` 返回 `1/0`），打开界面时先探测。
+  - 原生 `applyWidgetAppearance` 不再在 `CarGroup.available == false` 时静默返回：会写
+    `bridge.log` 的「小组件外观 xxx 写入失败：App Group 不可用」。
+
 ### v1.21 (44)
 - **回滚可配置小组件，修桌面灰色占位（只有灰色块）**：v1.20 把车况小组件改成 iOS 17+ 的
   `AppIntentConfiguration`（长按编辑选车型/车漆）后，真机桌面组件只显示 WidgetKit 的灰色

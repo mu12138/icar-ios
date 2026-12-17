@@ -1,6 +1,6 @@
 # 交接：岁岁长安 · iOS 原生版（2026-12-15）
 
-> 文档版本：2026-12-17（对应 App **1.21 / 44**）
+> 文档版本：2026-12-17（对应 App **1.22 / 45**）
 > 新会话先读这篇，再读同目录 `AGENTS.md`。读完就能干活，不用问上下文。
 
 ---
@@ -15,7 +15,7 @@ iOS 客户端是个**原生外壳**：界面用安卓那套网页（`iCar/WebUI`
 
 | 项 | 值 |
 |---|---|
-| 版本 | **1.21 (44)**（`project.yml` 四个字段一起改，`release-ios.sh` 会自动改；CarWidget 也各有一份） |
+| 版本 | **1.22 (45)**（`project.yml` 四个字段一起改，`release-ios.sh` 会自动改；CarWidget 也各有一份） |
 | 最低系统 | **iOS 16.0**（`deploymentTarget.iOS`；所有后续版本都不许上调，出包后核 Info.plist） |
 | 仓库 | `https://github.com/mu12138/icar-ios`（main，**必须公开**，见 §7） |
 | 出包落点 | `/1000/AI/icar-mod/分享/`、夸克「iOS 测试版」（ipa）；zip 流程见 §5 |
@@ -78,6 +78,11 @@ iOS 客户端是个**原生外壳**：界面用安卓那套网页（`iCar/WebUI`
   `Native.widgetLook(model, paint, manual)` 带 third param；`CarGroup.widgetManualEnabled/setWidgetManual`
   （App Group `icar.widgetManualOn`）；手动模式下 `syncWidget/syncWidgetAppearance` 跳过自动外观覆盖。
   二次确认 UI 保留。
+- **v1.22 (45)**：车型缩略图改内嵌 base64（`MODEL_THUMBS`，13 张 ~104KB 进 app.js，去掉 `loading="lazy"`，
+  修「小组件外观」+「车辆外观」缩略图问号）；`Native.widgetLook(model, paint, manual, cb)` 带回调
+  （ok / no-app-group），界面底部显示「已写入」或「当前签名没有 App Group」；新增同步桥
+  `Native.widgetGroup()`；`applyWidgetAppearance` 在 CarGroup 不可用时也写 bridge.log
+  「小组件外观 xxx 写入失败：App Group 不可用」。
 
 ## 3. 目录
 
