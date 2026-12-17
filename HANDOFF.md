@@ -238,6 +238,10 @@ iOS 客户端是个**原生外壳**：界面用安卓那套网页（`iCar/WebUI`
 
 ## 5. 发布（顺序别换）
 
+> iOS 更新提示（`push-update.sh`）的下载链接**默认固定** `https://pan.quark.cn/s/99af162ad542`；
+> 除非用户明确说换链接，否则不换。脚本第 3 个参数可省略（直接传更新说明），或传非 URL 说明。
+> 1.30 起下载页仍是该网盘（ipa 只放 GitHub Release，网盘如未同步更新，用户可能仍拿到旧包）。
+
 ```bash
 cd /1000/AI/icar-mod/ios-native
 ./release-ios.sh 2.6           # 1) 出包：升版本四字段 → commit&push → 等 Actions → 下载 ipa 到 分享/ 与夸克「iOS 测试版」

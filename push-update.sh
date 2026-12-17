@@ -1,16 +1,22 @@
 #!/usr/bin/env bash
 # 按需推送更新提示（不自动执行，用户给了下载链接再跑）
 #
-#   ./push-update.sh 0.18 17 https://pan.quark.cn/s/xxxx "点「去下载」拿新 ipa"
+#   ./push-update.sh 1.30 53 "这次更新了什么"
+#   ./push-update.sh 1.30 53 https://example.com/x.ipa "这次更新了什么"
 #
+# 下载链接默认固定用网盘分享页 https://pan.quark.cn/s/99af162ad542，
+# 只有用户明确说换链接时才把新链接作为第 3 个参数传进来。
 # 只改 iOS 自己的 update/version.json，安卓的 icar-update 完全不动。
 set -euo pipefail
 cd "$(dirname "$0")"
 
-VER="${1:?用法: ./push-update.sh <版本> <build号> <下载链接> [说明]}"
+VER="${1:?用法: ./push-update.sh <版本> <build号> [下载链接] [说明]}"
 BUILD="${2:?缺 build 号}"
-URL="${3:?缺下载链接}"
-NOTE="${4:-}"
+DEFAULT_URL="https://pan.quark.cn/s/99af162ad542"
+case "${3:-}" in
+  http://*|https://*) URL="$3"; NOTE="${4:-}" ;;
+  *) URL="$DEFAULT_URL"; NOTE="${3:-}" ;;
+esac
 
 python3 - "$VER" "$BUILD" "$URL" "$NOTE" <<'PY'
 import json, sys
@@ -26,7 +32,7 @@ PY
 git add update/version.json
 git commit -q -m "推送更新：v$VER ($BUILD)"
 for i in 1 2 3; do
-  if git push -q origin main; then
+  if git push -q origin main || git -c http.version=HTTP/1.1 push -q origin main; then
     curl -s -m 20 "https://purge.jsdelivr.net/gh/mu12138/icar-ios@main/update/version.json" >/dev/null && \
       echo "== 已推送（jsDelivr 缓存已清） =="
     exit 0
