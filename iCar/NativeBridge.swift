@@ -78,11 +78,9 @@ final class NativeBridge: NSObject {
         state:    function () { return call('state'); },
         kvGet:    function (k) { return call('kvGet', [k]); },
         kvSet:    function (k, v) { send('kvSet', [k, v]); },
-        widgetLook: function (model, paint, manual, cb) {
-          var a = [model, paint, manual || '0'];
-          if (cb) a.push(cb);
-          send('widgetLook', a);
-        },
+        widgetModel: function (model) { send('widgetModel', [model]); },
+        widgetStyleGet: function () { return call('widgetStyleGet'); },
+        widgetStyleSet: function (style) { send('widgetStyleSet', [style]); },
         widgetGroup: function () { return call('widgetGroup'); },
         widgetDiag: function () { return call('widgetDiag'); },
         setWidgetBg: function (dataUrl) { send('setWidgetBg', [dataUrl]); },
@@ -140,10 +138,11 @@ final class NativeBridge: NSObject {
             return kvValue(k)
         case "version": return versionString()
         case "widgetGroup": return CarGroup.available ? "1" : "0"
+        case "widgetStyleGet": return CarGroup.currentModelStyleSetting()
         case "widgetDiag":
             if !CarGroup.available { return "no-group" }
             if let seen = CarGroup.widgetSeen() {
-                return "\(seen.model)_\(seen.paint)@\(Int(seen.at))"
+                return "\(seen.model)@\(Int(seen.at))"
             }
             return "none"
         case "pinCode": return Store.get("pinCode") ?? ""
@@ -196,8 +195,6 @@ final class NativeBridge: NSObject {
                 else if let n = args[1] as? NSNumber { v = n.stringValue }
             }
             kvSet(k, v)
-            // 网页里换车漆 / 车模后立刻同步给小组件，不用等下一次车况刷新
-            if k == "icar.paint" || k == "icar.carModel" { syncWidgetAppearance() }
             // 二次确认开关镜像给小组件（默认开）
             if k == "icar.confirm" { CarGroup.setConfirmEnabled(v != "0") }
             return
@@ -207,17 +204,15 @@ final class NativeBridge: NSObject {
             CarGroup.setConfirmEnabled(on != "0")
             DebugLog.shared.add("小组件二次确认=\(on != "0" ? "1" : "0")")
             return
-        case "widgetLook":
-            // 网页把最终要显示的车模/车漆直接传过来（不依赖 kv 落盘/读回，少一层时序问题）
-            // 第三个参数 manual=1 表示 App 里手动指定了小组件外观（自动同步不再覆盖）
-            // 可选第四个参数是回调 id：成功 ok=true，没 App Group 则 ok=false,msg=no-app-group
-            let lookModel = args.first as? String ?? ""
-            let lookPaint = args.count > 1 ? (args[1] as? String ?? "") : ""
-            let manual = args.count > 2 ? (args[2] as? String ?? "0") : "0"
-            let wcb = args.count > 3 ? (args[3] as? String ?? "") : ""
-            CarGroup.setWidgetManual(manual == "1")
-            let ok = applyWidgetAppearance(model: lookModel, paint: lookPaint)
-            if !wcb.isEmpty { send(wcb, ok: ok, msg: ok ? "ok" : "no-app-group") }
+        case "widgetModel":
+            // 网页选车模后，把当前车系 key 写进快照（小组件「自动」模式按它选侧图）
+            updateSnapshotModel(args.first as? String ?? "")
+            return
+        case "widgetStyleSet":
+            // 网页里选小组件车模：auto=跟随 App；或 13 个车型 key 之一
+            let style = args.first as? String ?? "auto"
+            let ok = CarGroup.setModelStyle(style)
+            DebugLog.shared.add("小组件车模 \(style) ok=\(ok ? "1" : "0")")
             return
         case "setWidgetBg":
             // 网页裁好的空白桌面截图区域（data:image/jpeg;base64,...），存 App Group 当小组件背景
@@ -280,7 +275,7 @@ final class NativeBridge: NSObject {
             await reply(cb) {
                 let d = try await ChangAnAPI.statusRaw()
                 let payload = self.statusPayload(d)
-                // 车况快照写进 App Group，小组件靠它显示（对照官方 statusSnapshot）
+                // 车况快照写进 App Group，小组件靠它显示
                 self.syncWidget(payload)
                 return Self.json(payload)
             }
@@ -435,66 +430,38 @@ final class NativeBridge: NSObject {
 
     // MARK: - 车况组装（逐字段照抄安卓 statusJson）
 
-    /// 把车况快照写进 App Group 并通知小组件刷新（官方 CarCore 的 statusSnapshot 思路）
+    /// 把车况快照写进 App Group 并通知小组件刷新；modelKey 记当前车系（小组件「自动」模式用）
     private func syncWidget(_ payload: [String: Any]) {
         var s = CarGroup.Snapshot(payload: payload)
         let custom = kvValue("icar.carName").trimmingCharacters(in: .whitespacesAndNewlines)
         let series = Store.get("seriesName") ?? ""
         s.carName = custom.isEmpty ? series : custom
-        if CarGroup.widgetManualEnabled() {
-            // App 里手动指定了小组件外观：快照也跟着当前小组件外观走，别覆盖
-            let ap = CarGroup.widgetAppearance(fallback: (model: s.modelKey ?? "c211",
-                                                          paint: s.paintKey ?? "white"))
-            s.modelKey = ap.model
-            s.paintKey = ap.paint
-            CarGroup.save(s)
-        } else {
-            let model = CarGroup.resolveModel(seriesCode: Store.get("seriesCode") ?? "", saved: kvValue("icar.carModel"))
-            let paint = CarGroup.resolvePaint(kvValue("icar.paint"))
-            s.modelKey = model
-            s.paintKey = paint
-            CarGroup.save(s)
-            CarGroup.setWidgetAppearance(model: model, paint: paint)   // 只在变了时刷新
-        }
+        s.modelKey = CarGroup.resolveModel(seriesCode: Store.get("seriesCode") ?? "",
+                                           saved: kvValue("icar.carModel"))
+        CarGroup.save(s)
         CarGroup.saveCarName(s.carName)
     }
 
-    /// 当前网页偏好里的车模 / 车漆（和 App 内 3D 车模用同一份 kv）
-    private func currentWidgetAppearance() -> (model: String, paint: String) {
-        (CarGroup.resolveModel(seriesCode: Store.get("seriesCode") ?? "", saved: kvValue("icar.carModel")),
-         CarGroup.resolvePaint(kvValue("icar.paint")))
-    }
-
-    /// 把车模/车漆写进 App Group 的独立 key 并同步快照字段；换车漆/车模时立刻刷新小组件
-    @discardableResult
-    private func applyWidgetAppearance(model: String, paint: String) -> Bool {
+    /// 把当前车系 key 同步进快照（网页换车模/App 回前台时调用）
+    private func updateSnapshotModel(_ saved: String) {
         guard CarGroup.available else {
-            DebugLog.shared.add("小组件外观 \(model)_\(paint) 写入失败：App Group 不可用")
-            return false
+            DebugLog.shared.add("小组件车系同步失败：App Group 不可用")
+            return
         }
-        let m = CarGroup.resolveModel(seriesCode: Store.get("seriesCode") ?? "", saved: model)
-        let p = CarGroup.resolvePaint(paint)
-        if var s = CarGroup.load() {
-            s.modelKey = m
-            s.paintKey = p
-            CarGroup.saveQuiet(s)
-        }
-        let changed = CarGroup.setWidgetAppearance(model: m, paint: p)
-        DebugLog.shared.add("小组件外观 \(m)_\(p) 已变=\(changed ? "1" : "0")")
-        return true
+        let m = CarGroup.resolveModel(seriesCode: Store.get("seriesCode") ?? "", saved: saved)
+        guard var s = CarGroup.load() else { return }
+        if s.modelKey == m { return }
+        s.modelKey = m
+        CarGroup.save(s)
+        DebugLog.shared.add("小组件车系 \(m)")
     }
 
-    private func syncWidgetAppearance() {
-        if CarGroup.widgetManualEnabled() { return }   // 手动模式下别被自动同步覆盖
-        let ap = currentWidgetAppearance()
-        applyWidgetAppearance(model: ap.model, paint: ap.paint)
-    }
-
-    /// App 回前台时兜底再同步一次（防止切后台太快 kvSet 任务没跑完 / 旧快照里是旧车漆）
+    /// App 回前台时兜底再同步一次（确认开关 + 车系）
     @MainActor
     func syncWidgetAppearanceFromStore() {
-        syncWidgetAppearance()
         CarGroup.setConfirmEnabled(kvValue("icar.confirm") != "0")
+        let saved = kvValue("icar.carModel")
+        if !saved.isEmpty { updateSnapshotModel(saved) }
     }
 
     private func statusPayload(_ d: [String: Any]) -> [String: Any] {

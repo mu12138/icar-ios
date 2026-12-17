@@ -3,7 +3,7 @@
 // 让小组件和 App 内 3D 车模的车型/视角/车漆保持一致。
 //
 // 用法：node scripts/gen-widget-cars.js [--model c211] [--out DIR]
-//   默认输出到 CarWidget/car/<model>_<paint>.png 与 <model>.png（白漆）
+//   默认输出到 CarWidget/car/<model>.png（每个车型一张固定白漆侧图）
 //   --model  只渲染一个车型（调试用）
 //   --out    输出到别的目录（调试用，不动仓库）
 //
@@ -86,7 +86,7 @@ function getJson(url) {
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 
-// 统一裁剪掉透明留白（所有车型用同一个裁切框，保持相对大小），存 PNG（白漆另存 <model>.png 兜底）
+// 统一裁剪掉透明留白（所有车型用同一个裁切框，保持相对大小），每个车型只存一张 <model>.png
 function cropAndWrite() {
   const py = String.raw`
 from PIL import Image
@@ -105,8 +105,6 @@ os.makedirs(out, exist_ok=True)
 for f in files:
     name = os.path.basename(f)[:-4]
     im = Image.open(f).crop(box)
-    # 小组件优先加载 PNG（UIImage 对 WebP 的支持受系统版本影响）；WebP 仅作旧资源兜底，不再重新生成
-    im.save(os.path.join(out, name + '.png'), 'PNG')
     if name.endswith('_white'):
         im.save(os.path.join(out, name[:-6] + '.png'), 'PNG')
 print('cropped: %d files, box=%s' % (len(files), box))
@@ -201,19 +199,18 @@ print('cropped: %d files, box=%s' % (len(files), box))
       if (!ready) throw new Error(`${m.key} 模型加载超时`);
       await sleep(900);   // 等环境和贴图首帧稳定
 
-      for (const p of PAINTS) {
-        // 必须在同一次 evaluate 里 render 完立刻取图：WebGL 画布默认不保留上一帧
-        const dataUrl = await evaluate(`(function(){
-          const v = window.vehicle3D;
-          v.applyPaint('${p.hex}');
-          v.renderer.render(v.scene, v.camera);
-          return v.canvas.toDataURL('image/png');
-        })()`);
-        const b64 = String(dataUrl).split(',')[1];
-        if (!b64) throw new Error(`${m.key}_${p.k} 渲染结果为空`);
-        fs.writeFileSync(path.join(RAW, `${m.key}_${p.k}.png`), Buffer.from(b64, 'base64'));
-        console.log(`${m.key}_${p.k}`);
-      }
+      // 小组件车模是每个车型一张固定侧图（白漆），不再生成 13×6 车漆组合
+      const p = PAINTS.find(x => x.k === 'white') || PAINTS[0];
+      const dataUrl = await evaluate(`(function(){
+        const v = window.vehicle3D;
+        v.applyPaint('${p.hex}');
+        v.renderer.render(v.scene, v.camera);
+        return v.canvas.toDataURL('image/png');
+      })()`);
+      const b64 = String(dataUrl).split(',')[1];
+      if (!b64) throw new Error(`${m.key}_${p.k} 渲染结果为空`);
+      fs.writeFileSync(path.join(RAW, `${m.key}_white.png`), Buffer.from(b64, 'base64'));
+      console.log(`${m.key}_white`);
     }
     cropAndWrite();
   } catch (e) {

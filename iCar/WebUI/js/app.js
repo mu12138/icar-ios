@@ -174,92 +174,11 @@ function paintOf(k) { return PAINTS.find(p => p.k === k) || PAINTS[0]; }
 window.CAR_MODEL_FILE = currentModelFile();
 window.CAR_PAINT = paintOf(paintKey()).hex;
 
-// 小组件外观：默认跟着 App 内 3D 车模；也可以在「车辆设置 → 小组件外观」里手动指定
-// （手动模式存 App Group 的 icar.widgetManualOn 标记，原生自动同步看到它会跳过覆盖）
-let widgetManual = null;
-
-function loadWidgetManual() {
-  if (widgetManual) return widgetManual;
-  const on = store.get('icar.widgetManualOn', '0') === '1';
-  const mm = store.get('icar.widgetManualModel', '');
-  const mp = store.get('icar.widgetManualPaint', '');
-  widgetManual = {
-    on: on,
-    model: byKey(mm) ? mm : currentModelKey(),
-    paint: PAINTS.some(p => p.k === mp) ? mp : paintKey()
-  };
-  return widgetManual;
-}
-
-function saveWidgetManual(on, model, paint) {
-  widgetManual = {
-    on: !!on,
-    model: byKey(model) ? model : currentModelKey(),
-    paint: PAINTS.some(p => p.k === paint) ? paint : paintKey()
-  };
-  store.set('icar.widgetManualOn', widgetManual.on ? '1' : '0');
-  store.set('icar.widgetManualModel', widgetManual.model);
-  store.set('icar.widgetManualPaint', widgetManual.paint);
-}
-
-function widgetLookDesired() {
-  const m = loadWidgetManual();
-  if (m.on) return { model: m.model, paint: m.paint, manual: true };
-  return { model: currentModelKey(), paint: paintKey(), manual: false };
-}
-
-// 换车漆/车模时把最终外观直接告诉原生：立刻写 App Group 并刷新小组件，不等下一次车况刷新
-// 注意传明确的新值：刚 Native.kvSet 完马上 Native.kvGet 可能还是旧值（消息是异步的）
-function notifyWidgetLook(model, paint, manual) {
-  if (!hasNative) return;
-  try {
-    if (typeof Native.widgetLook === 'function') Native.widgetLook(model, paint, manual ? '1' : '0');
-  } catch (e) {}
-}
-
-function pushWidgetLook() {
-  const d = widgetLookDesired();
-  notifyWidgetLook(d.model, d.paint, d.manual);
-}
-
-// 带回调的版本：返回 'ok' / 'no-app-group' / 'ERR:...'，给手动外观界面显示结果
-function pushWidgetLookAsync() {
-  return invoke(id => {
-    if (!hasNative || typeof Native.widgetLook !== 'function') throw new Error('当前环境不支持');
-    const d = widgetLookDesired();
-    Native.widgetLook(d.model, d.paint, d.manual ? '1' : '0', id);
-  }).then(() => 'ok', e => {
-    const m = (e && e.message) || '';
-    return m === 'no-app-group' ? 'no-app-group' : ('ERR:' + m);
-  });
-}
-
-// 手动外观界面底部提示：选择状态 + 写入结果
-function showWidgetLookNote(extra) {
-  const note = $('wlook-note');
-  if (!note) return;
-  const cur = loadWidgetManual();
-  const base = cur.on
-    ? `当前：手动 ${byKey(cur.model).code} · ${paintOf(cur.paint).name}`
-    : `当前：跟随 App（${byKey(currentModelKey()).code} · ${paintOf(paintKey()).name}）`;
-  let tail = '';
-  if (extra === 'no-app-group') tail = ' · 写入失败：当前签名没有 App Group，小组件读不到 App 的数据';
-  else if (extra === 'ok') tail = ' · 已写入';
-  else if (extra && extra !== 'wait') tail = ' · 同步失败：' + extra.replace(/^ERR:/, '');
-  // 小组件刷新时会把读到车模/车漆写回 widget-seen.json，这里显示出来便于判断哪一环没生效
-  if (hasNative && typeof Native.widgetDiag === 'function') {
-    try {
-      const diag = Native.widgetDiag();
-      if (diag === 'none') tail += ' · 小组件还没读取过';
-      else if (diag && diag.indexOf('@') > 0) {
-        const parts = diag.split('@');
-        const dt = new Date(Number(parts[1]) * 1000);
-        const hm = ('0' + dt.getHours()).slice(-2) + ':' + ('0' + dt.getMinutes()).slice(-2);
-        tail += ` · 小组件上次读取 ${parts[0]}（${hm}）`;
-      }
-    } catch (e) {}
-  }
-  note.textContent = base + tail;
+// 小组件车模样式：auto 跟随 App 当前车系；也可在「车辆设置 → 小组件车模」里指定 13 个预设之一
+// 设置本身存在原生 App Group 的共享设置（suisui.settings / suisui.settings.bin），这里只负责传车系和选项
+function widgetModelPush(model) {
+  if (!hasNative || typeof Native.widgetModel !== 'function') return;
+  try { Native.widgetModel(model); } catch (e) {}
 }
 
 function chooseModel(key) {
@@ -269,12 +188,9 @@ function chooseModel(key) {
   if (key === 'auto') {
     try { autoKey = detectModelKey(api.state().seriesCode) || 'c211'; } catch (e) {}
   }
-  if (loadWidgetManual().on) {
-    pushWidgetLook();   // 手动外观不跟 App 车模变
-  } else {
-    notifyWidgetLook(key === 'auto' ? autoKey : key, paintKey(), false);
-  }
-  // 留一点时间让原生桥收完外观消息再刷新页面
+  // 把当前车系 key 同步给原生（小组件「自动」模式按它选车模）
+  widgetModelPush(key === 'auto' ? autoKey : key);
+  // 留一点时间让原生桥收完消息再刷新页面
   setTimeout(() => location.reload(), 250);
 }
 
@@ -335,74 +251,85 @@ function choosePaint(k) {
   window.CAR_PAINT = p.hex;
   if (window.vehicle3D && window.vehicle3D.applyPaint) window.vehicle3D.applyPaint(p.hex);
   renderPaintRow();
-  if (loadWidgetManual().on) pushWidgetLook();
-  else notifyWidgetLook(currentModelKey(), p.k, false);
 }
 
 
-// ---------------- 小组件外观（手动指定车模/车漆，不影响 App 内 3D 车模） ----------------
-function renderWidgetLookSheet() {
-  const cur = loadWidgetManual();
-  showWidgetLookNote();
-  const pr = $('wlook-paints');
-  if (pr) {
-    pr.innerHTML = PAINTS.map(p => `
-      <div class="paint${cur.paint === p.k ? ' on' : ''}" data-k="${p.k}">
-        <i style="background:${p.hex}"></i><span>${p.name}</span>
-      </div>`).join('');
-    pr.querySelectorAll('.paint').forEach(el => {
-      el.onclick = () => {
-        const c = loadWidgetManual();
-        saveWidgetManual(true, c.model, el.dataset.k);
-        renderWidgetLookSheet();
-        showWidgetLookNote('wait');
-        pushWidgetLookAsync().then(showWidgetLookNote);
-      };
-    });
+// ---------------- 小组件车模（自动跟随 App 当前车系 / 手动指定一个预设车型） ----------------
+let wstyleCur = 'auto';
+
+function widgetStyleRefreshNote() {
+  const note = $('wlook-note');
+  if (!note) return;
+  const base = wstyleCur === 'auto'
+    ? `当前：自动（跟随 App 当前车系 ${byKey(currentModelKey()).code}）`
+    : `当前：手动 ${byKey(wstyleCur).code}`;
+  let tail = '';
+  if (hasNative && typeof Native.widgetGroup === 'function') {
+    try { if (Native.widgetGroup() !== '1') tail += ' · 当前签名没有 App Group，小组件读不到设置'; } catch (e) {}
   }
+  if (hasNative && typeof Native.widgetDiag === 'function') {
+    try {
+      const diag = Native.widgetDiag();
+      if (diag === 'none') tail += ' · 小组件还没读取过';
+      else if (diag && diag.indexOf('@') > 0) {
+        const parts = diag.split('@');
+        const dt = new Date(Number(parts[1]) * 1000);
+        const hm = ('0' + dt.getHours()).slice(-2) + ':' + ('0' + dt.getMinutes()).slice(-2);
+        tail += ` · 小组件上次读取 ${parts[0]}（${hm}）`;
+      }
+    } catch (e) {}
+  }
+  note.textContent = base + tail;
+}
+
+function renderWidgetStyleSheet() {
   const mg = $('wlook-models');
-  if (mg) {
-    mg.innerHTML = CAR_MODELS.map(m => `
-      <div class="model-cell${cur.model === m.key ? ' on' : ''}" data-k="${m.key}">
+  if (!mg) return;
+  mg.innerHTML = `
+    <div class="model-cell auto${wstyleCur === 'auto' ? ' on' : ''}" data-k="auto">
+      <div class="thumb"><span>自动</span></div>
+      <div class="mc">自动</div>
+      <div class="mt">跟随 App 当前车系</div>
+    </div>` + CAR_MODELS.map(m => `
+      <div class="model-cell${wstyleCur === m.key ? ' on' : ''}" data-k="${m.key}">
         <div class="thumb"><img src="${MODEL_THUMBS[m.key] || ('3D/thumbs/' + m.key + '.jpg')}" alt=""></div>
         <div class="mc">${m.code}</div>
         <div class="mt">${m.type}</div>
       </div>`).join('');
-    mg.querySelectorAll('.model-cell').forEach(el => {
-      el.onclick = () => {
-        const c = loadWidgetManual();
-        saveWidgetManual(true, el.dataset.k, c.paint);
-        renderWidgetLookSheet();
-        showWidgetLookNote('wait');
-        pushWidgetLookAsync().then(showWidgetLookNote);
-      };
-    });
-  }
+  mg.querySelectorAll('.model-cell').forEach(el => {
+    el.onclick = () => {
+      wstyleCur = el.dataset.k;
+      if (hasNative && typeof Native.widgetStyleSet === 'function') {
+        try { Native.widgetStyleSet(wstyleCur); } catch (e) {}
+      }
+      renderWidgetStyleSheet();
+    };
+  });
+  widgetStyleRefreshNote();
 }
 
-function bindWidgetLook() {
+function bindWidgetStyle() {
   const row = $('row-widget-look'), sheet = $('wlook-sheet');
   if (!row || !sheet) return;
   row.addEventListener('click', () => {
-    renderWidgetLookSheet();
-    // 先看当前签名的 App Group 是否可用；不可用的话 App 里的设置小组件永远读不到
-    let groupOk = true;
-    if (hasNative && typeof Native.widgetGroup === 'function') {
-      try { groupOk = Native.widgetGroup() === '1'; } catch (e) {}
+    let cur = 'auto';
+    if (hasNative && typeof Native.widgetStyleGet === 'function') {
+      try { cur = Native.widgetStyleGet() || 'auto'; } catch (e) {}
     }
-    if (!groupOk) {
-      const note = $('wlook-note');
-      if (note) note.textContent = '当前签名没有 App Group：小组件读不到 App 里的设置（需付费开发者账号或 TrollStore 保留 entitlement）';
-    }
+    wstyleCur = (cur === 'auto' || byKey(cur)) ? cur : 'auto';
+    renderWidgetStyleSheet();
     sheet.classList.add('show');
   });
   $('wlook-x').addEventListener('click', () => sheet.classList.remove('show'));
-  $('wlook-auto').addEventListener('click', () => {
-    saveWidgetManual(false, currentModelKey(), paintKey());
-    renderWidgetLookSheet();
-    showWidgetLookNote('wait');
-    pushWidgetLookAsync().then(showWidgetLookNote);
-  });
+  if ($('wlook-auto')) {
+    $('wlook-auto').addEventListener('click', () => {
+      wstyleCur = 'auto';
+      if (hasNative && typeof Native.widgetStyleSet === 'function') {
+        try { Native.widgetStyleSet('auto'); } catch (e) {}
+      }
+      renderWidgetStyleSheet();
+    });
+  }
 }
 
 // ---------------- 小组件透明背景：空白桌面截图裁一块当小组件背景 ----------------
@@ -2828,10 +2755,10 @@ function bindApp() {
   });
   $('model-x').addEventListener('click', () => $('model-sheet').classList.remove('show'));
   bindWidgetBg();
-  // 页面加载后主动把当前车模/车漆（或手动外观）+ 二次确认开关推给原生（不依赖 kvSet 消息是否送达）
-  try { pushWidgetLook(); } catch (e) {}
+  // 页面加载后把当前车系 + 二次确认开关推给原生（不依赖 kvSet 消息是否送达）
+  try { widgetModelPush(currentModelKey()); } catch (e) {}
   try { if (hasNative && typeof Native.widgetConfirm === 'function') Native.widgetConfirm(needConfirm()); } catch (e) {}
-  bindWidgetLook();
+  bindWidgetStyle();
   $('card-loc').addEventListener('click', () => {
     const t = $('loc-sub').textContent.split(' · ')[0].split(', ');
     if (t.length === 2) api.openMap(parseFloat(t[0]), parseFloat(t[1]));

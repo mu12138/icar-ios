@@ -19,6 +19,21 @@ SwiftUI 写的车控 App，界面用 iOS 原生毛玻璃材质（`.ultraThinMate
 
 ## 更新记录
 
+### v1.24 (47)
+- **删掉自选车模车漆方案**：去掉 App 内「小组件外观」的车漆/车模双选、`Native.widgetLook`、
+  `widget-look.json` 手动模式、13×6 车图（删 169 个旧 PNG/WebP），`CarWidget/car/` 只留 13 张
+  `<model>.png`；`gen-widget-cars.js` 改为每车型只生成一张固定白漆侧图。
+- **改成「每车型一张固定侧图 + 车系自动/手动样式」**：
+  - 共享设置 `CarGroup.Settings`（`carModelStyle`、`modelAuto`、`widgetConfirm`）存
+    `suisui.settings`（UserDefaults）+ `suisui.settings.bin`（App Group 文件）双份，读文件优先；
+  - `modelAuto=true` 时按快照 `modelKey`（App 当前车系）选 `<model>.png`；网页换车模调
+    `Native.widgetModel(model)` 更新快照车系；
+  - 手动在「车辆设置 → 小组件车模」（`#wlook-sheet`）单选 13 个车型或「自动」，只影响小组件、不影响
+    App 内 3D 车模；走 `Native.widgetStyleGet/widgetStyleSet`，不再有车漆选项；
+  - 快照/待确认/反馈/回执统一岁岁长安字段：`suisui.statusSnapshot(.bin)`、`suisui.widgetPending(.bin)`、
+    `suisui.lastAction(.bin)`、`suisui.widgetSeen.bin`；
+  - 保留小组件二次确认、透明背景与 `widgetGroup/widgetDiag` 诊断。
+
 ### v1.23 (46)
 - **对照官方长安控车 1.11.8 的小组件（拆包在 `work/ios-unpack-changan-1.11.8/`）**：
   - 官方小组件车图**不是** App 里的 3D 车模/车漆，而是 `Assets.car` 里几套固定侧视图

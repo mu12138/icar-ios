@@ -331,7 +331,7 @@
           <span class="go">设置</span>
         </div>
         <div class="set-row" id="row-widget-look">
-          <div class="set-txt"><b>小组件外观</b><span>手动指定小组件显示的车模和车漆（不影响 App 内 3D 车模）</span></div>
+          <div class="set-txt"><b>小组件车模</b><span>自动跟随 App 当前车系，或手动指定一个车型（不影响 App 内 3D 车模）</span></div>
           <span class="go">设置</span>
         </div>
         <div class="set-row" id="row-tank">
@@ -490,16 +490,14 @@
 
 <div class="sheet" id="wlook-sheet">
   <div class="sheet-hd">
-    <span>小组件外观</span>
+    <span>小组件车模</span>
     <span class="sheet-x" id="wlook-x">关闭</span>
   </div>
   <div class="sheet-bd">
-    <div class="set-hd">手动指定小组件显示的车模和车漆，不影响 App 内 3D 车模；点「跟随 App」则跟着「车辆设置」里的车型/车漆走。</div>
+    <div class="set-hd">自动：跟随 App 当前车系；也可以手动指定一个车型。只影响桌面小组件，不影响 App 内 3D 车模。</div>
     <div class="th-btns">
-      <button class="th-btn primary" id="wlook-auto">跟随 App</button>
+      <button class="th-btn primary" id="wlook-auto">自动（跟随 App）</button>
     </div>
-    <div class="paint-hd">车漆</div>
-    <div class="paint-row" id="wlook-paints"></div>
     <div class="paint-hd">车型</div>
     <div class="model-grid" id="wlook-models"></div>
     <div class="loc-note" id="wlook-note">--</div>

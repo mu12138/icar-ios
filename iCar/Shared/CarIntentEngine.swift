@@ -73,10 +73,8 @@ enum CarIntentEngine {
         snap.carName = CarGroup.carName().isEmpty
             ? (prev?.carName ?? (Store.get("carName") ?? ""))
             : CarGroup.carName()
-        let ap = CarGroup.widgetAppearance(fallback: (model: prev?.modelKey ?? "c211",
-                                                      paint: prev?.paintKey ?? "white"))
-        snap.modelKey = ap.model
-        snap.paintKey = ap.paint
+        // 车系 key 沿用 App 同步过来的值（小组件 modelAuto 时按它选车模）
+        snap.modelKey = prev?.modelKey ?? "c211"
         CarGroup.save(snap)
         return snap
     }
@@ -90,10 +88,7 @@ enum CarIntentEngine {
         let prev = CarGroup.load()
         snap.carName = (prev?.carName.isEmpty == false ? prev!.carName : CarGroup.carName())
         if snap.carName.isEmpty { snap.carName = Store.get("carName") ?? "" }
-        let ap = CarGroup.widgetAppearance(fallback: (model: prev?.modelKey ?? "c211",
-                                                      paint: prev?.paintKey ?? "white"))
-        snap.modelKey = ap.model
-        snap.paintKey = ap.paint
+        snap.modelKey = prev?.modelKey ?? "c211"
         CarGroup.saveQuiet(snap)
         return snap
     }

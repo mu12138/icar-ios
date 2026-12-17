@@ -1,6 +1,6 @@
 # 交接：岁岁长安 · iOS 原生版（2026-12-15）
 
-> 文档版本：2026-12-17（对应 App **1.23 / 46**）
+> 文档版本：2026-12-17（对应 App **1.24 / 47**）
 > 新会话先读这篇，再读同目录 `AGENTS.md`。读完就能干活，不用问上下文。
 
 ---
@@ -15,7 +15,7 @@ iOS 客户端是个**原生外壳**：界面用安卓那套网页（`iCar/WebUI`
 
 | 项 | 值 |
 |---|---|
-| 版本 | **1.23 (46)**（`project.yml` 四个字段一起改，`release-ios.sh` 会自动改；CarWidget 也各有一份） |
+| 版本 | **1.24 (47)**（`project.yml` 四个字段一起改，`release-ios.sh` 会自动改；CarWidget 也各有一份） |
 | 最低系统 | **iOS 16.0**（`deploymentTarget.iOS`；所有后续版本都不许上调，出包后核 Info.plist） |
 | 仓库 | `https://github.com/mu12138/icar-ios`（main，**必须公开**，见 §7） |
 | 出包落点 | `/1000/AI/icar-mod/分享/`、夸克「iOS 测试版」（ipa）；zip 流程见 §5 |
@@ -91,6 +91,14 @@ iOS 客户端是个**原生外壳**：界面用安卓那套网页（`iCar/WebUI`
   `widget-pending.json`、`widget-action.json`，读文件优先、UserDefaults 兜底。新增 `widget-seen.json`
   读取回执（CarStatusProvider snapshot/timeline 里 `CarGroup.recordWidgetSeen`），`Native.widgetDiag()`，
   外观面板显示「小组件上次读取 xxx（HH:mm）」。
+- **v1.24 (47)**：删掉自选车模车漆方案（`wlook` 车漆行、`Native.widgetLook`、`widget-look.json` 手动模式、
+  `widgetAppearance/setWidgetAppearance`、13×6 组合图与 WebP），`CarWidget/car` 只留 13 张 `<model>.png`，
+  `scripts/gen-widget-cars.js` 每车型只生成一张固定白漆侧图。改为「每车型一张固定侧图 + 车系自动/手动样式」：
+  `CarGroup.Settings`（carModelStyle/modelAuto/widgetConfirm）存 `suisui.settings` +
+  `suisui.settings.bin` 双份，读文件优先；`modelStyle(snapshot:)` 自动按快照 `modelKey` 选图；
+  `setModelStyle/currentModelStyleSetting`；App「车辆设置 → 小组件车模」单选（自动 + 13 车型），
+  `Native.widgetStyleGet/widgetStyleSet/widgetModel`；快照/待确认/反馈/回执改 `suisui.statusSnapshot(.bin)`、
+  `suisui.widgetPending(.bin)`、`suisui.lastAction(.bin)`、`suisui.widgetSeen.bin`。
 
 ## 3. 目录
 
@@ -147,7 +155,7 @@ iOS 客户端是个**原生外壳**：界面用安卓那套网页（`iCar/WebUI`
 - **加固**：网页 5 个关键文件 SHA-256 对不上 → 界面照常，控车指令返回「执行失败，请稍后重试」。
   改 WebUI 任何哈希文件后必须 `python3 scripts/gen-web-hashes.py` 并提交回写。
 
-### 4.1 桌面小组件（CarWidget，对照官方 长安控车 1.11.8）
+### 4.1 桌面小组件（CarWidget，岁岁长安设置字段）
 
 - 两个 widget：`CarStatusWidget`（4×2，安卓同款布局，含车模）、`CarQuickWidget`（2×2 / 4×2，四按钮）。
 - **外观**：v1.18 起 iOS 17+ 和 iOS 16 都用 `WidgetBackdrop`：有用户裁好的壁纸块
@@ -160,32 +168,22 @@ iOS 客户端是个**原生外壳**：界面用安卓那套网页（`iCar/WebUI`
   4×2 小组件位置 → 保存（`Native.setWidgetBg(dataUrl)` → `CarGroup.saveWidgetBackground` 写 App Group
   `widget-bg.jpg` 并 reload）；清除用 `Native.clearWidgetBg()`。裁切在网页 canvas 里做
   （`bindWidgetBg`/`wbgLayoutCrop`，app.js）；Android/无 Native 环境点了会提示不支持。
-- **车模**：`CarWidget/car/<model>_<paint>.png`（78 张）+ `<model>.png`（白漆兜底）是
-  `scripts/gen-widget-cars.js` 用 App 的 `iCar/WebUI/js/viewer3d.js` + `iCar/CarWeb/3D/*.glb` + 6 种车漆
-  离线渲染的透明底图（13 车型 × 6 车漆，与 App 内同一个相机角度/灯光/车漆 hex）；旧的 `*.webp` 只作兜底。
-  改车模/车漆列表或配色后重跑脚本。车型车漆来自 `icar.carModel` / `icar.paint`
-  （`CarGroup.resolveModel/resolvePaint`）。**v1.16 起单独存 App Group key `icar.widgetModel` /
-  `icar.widgetPaint`**（`CarGroup.setWidgetAppearance` / `widgetAppearance`）；网页 `kvSet` 改这两个键时
-  `NativeBridge.syncWidgetAppearance()` 立刻写独立 key 并强制 reload（只变了才刷），组件自己
-  `refreshSnapshotQuiet` 重写快照不会再把旧车漆盖回来；App 回前台
-  `NativeBridge.syncWidgetAppearanceFromStore()` 兜底同步一次。**v1.17 起车模/车漆在
-  `TimelineProvider` 里解析并写进 `CarStatusEntry.model/paint`**，视图渲染时不再读 App Group（避免渲染阶段
-  读不到）；App Group 写入后先 `synchronize()` 再 reload。组件取图优先 PNG（`UIImage` 对 WebP 支持受系统版本
-  影响）、再 WebP、最后 `<model>.png`。**v1.18 起网页 `choosePaint/chooseModel` 直接调桥
-  `Native.widgetLook(model, paint)`**（`NativeBridge.handle` case `widgetLook` → `applyWidgetAppearance`：
-  写独立 key + 快照 + reload），不再依赖 kv 落盘/车况刷新；`chooseModel` 发通知后 250ms 再 reload。
-  v1.19 起 `notifyWidgetLook(model, paint)` 显式传新值（不在 kvSet 后立刻 kvGet 读回，避免异步消息旧值）。
-- **数据**：App Group `group.cn.icar.native` 存 `CarGroup.Snapshot`（`icar.statusSnapshot`，Codable JSON）、
-  `CarGroup.commands`、车名、操作反馈，以及车模/车漆独立 key。App 每次 status 组装（`NativeBridge.syncWidget`）
-  写快照；`CarGroup.save` 只在显示内容真的变了时才 reload（网页亮屏每 45 秒拉一次车况，无变化不刷新），
-  车模/车漆变化走 `setWidgetAppearance` 立即 reload。小组件 `TimelineProvider`
-  自己拉：快照超 2 分钟或没有快照时，用 `CarIntentEngine.refreshSnapshotQuiet()` 调 `/app2/api/car/data`
-  （`saveQuiet` 只写不 reload，避免循环），15 分钟兜底；失败用缓存。**和官方 CarCore `CarService.refresh`
-  一个思路。**
-- **手动外观**：v1.21 起在 App 内 **更多 → 车辆设置 → 小组件外观**（`#wlook-sheet`）手动选
-  13 车型 × 6 车漆或「跟随 App」，不影响 App 内 3D 车模；网页调 `Native.widgetLook(model, paint, manual)`，
-  原生写 App Group 独立 key + `icar.widgetManualOn`；手动模式下自动同步不再覆盖。v1.20 试过
-  `AppIntentConfiguration` 长按编辑，真机桌面只显示灰色 placeholder，已回滚，别再上。
+- **车模**：`CarWidget/car/<model>.png`（13 个车型各一张固定侧图，白漆渲染；`scripts/gen-widget-cars.js`
+  每车型只出一张）。不再跟 App 内车漆、不再有 13×6 自选图；改成「每个车型一张预设侧图 + 自动/手动车型样式」：
+  - 共享设置 `CarGroup.Settings`（`carModelStyle`、`modelAuto`、`widgetConfirm`）存 App Group 的
+    UserDefaults `suisui.settings` 和容器文件 `suisui.settings.bin` 双份，读文件优先（`loadSettings/saveSettings`）。
+  - 自动（`modelAuto=true`）：`CarGroup.modelStyle(snapshot:)` 按快照 `modelKey`（App 当前车系）选 `<model>.png`；
+    网页换车模调 `Native.widgetModel(model)` → `NativeBridge.updateSnapshotModel` 写快照。
+  - 手动：网页「车辆设置 → 小组件车模」（`#wlook-sheet`，自动 + 13 车型单选）调 `Native.widgetStyleSet(style)`
+    → `CarGroup.setModelStyle`；打开时 `Native.widgetStyleGet()` 读当前设置。只影响小组件、不影响 App 内 3D 车模。
+  - 诊断：`Native.widgetGroup()`（App Group 可用 1/0）、`Native.widgetDiag()`（`小组件上次读取 <model>@<时间>`）。
+- **数据**：App Group `group.cn.icar.native` 存 `CarGroup.Snapshot`（`suisui.statusSnapshot` / `.bin`，JSON）、
+  `CarGroup.commands`、车名、操作反馈；车模样式走上面的设置。App 每次 status 组装（`NativeBridge.syncWidget`）
+  写快照；`CarGroup.save` 只在显示内容真的变了时才 reload（网页亮屏每 45 秒拉一次车况，无变化不刷新）。
+  小组件 `TimelineProvider` 自己拉：快照超 2 分钟或没有快照时，用 `CarIntentEngine.refreshSnapshotQuiet()`
+  调 `/app2/api/car/data`（`saveQuiet` 只写不 reload，避免循环），15 分钟兜底；失败用缓存。
+  待确认/动作反馈/读取回执文件：`suisui.widgetPending(.bin)`、`suisui.lastAction(.bin)`、`suisui.widgetSeen.bin`。
+- **App 回前台**：`NativeBridge.syncWidgetAppearanceFromStore()` 同步二次确认开关与当前车系 key。
 - **按钮**：iOS 17+ `Button(intent: WidgetCommandIntent(command:))` 执行（`openAppWhenRun=false`）。
   开着「操作二次确认」时先在 App Group 记待确认指令并 reload，`WidgetConfirmOverlay` 盖一层
   「确认 XXX？[取消][确认]」（`WidgetCancelIntent` / `WidgetConfirmIntent`，90 秒过期）；关掉就直接
@@ -207,10 +205,6 @@ iOS 客户端是个**原生外壳**：界面用安卓那套网页（`iCar/WebUI`
   `OneKeyLockIntent`、`OpenACIntent`（带温度）、`CloseACIntent`、`FindCarIntent`、`FlashLightsIntent`、
   `RefreshStatusIntent`、`CarStatusIntent`（返回文字）、`CarShortcuts: AppShortcutsProvider`（Siri 短语）。
   共享文件 `iCar/Shared/CarIntents.swift` 同时编译进 App 与 CarWidget target。
-- **官方对照**（`长安控车_1.11.8_20261122_060845.ipa`）：CarCore 的 `CarService.refresh(credentials:)`、
-  共享 Keychain 组 `app.copper1249.chipmunk6639.keychain`、App Group 里的 `carremote.credentials` /
-  `carremote.statusSnapshot`；widget `CarWidget` 含 `CarRemoteWidget` / `CarQuickControlWidget` 等与 30+ Intent；
-  官方 CarWidget/CarCore 无 UNUserNotification 符号。
 
 ## 5. 发布（顺序别换）
 
