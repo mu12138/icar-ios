@@ -78,6 +78,9 @@ final class NativeBridge: NSObject {
         state:    function () { return call('state'); },
         kvGet:    function (k) { return call('kvGet', [k]); },
         kvSet:    function (k, v) { send('kvSet', [k, v]); },
+        widgetLook: function (model, paint) { send('widgetLook', [model, paint]); },
+        setWidgetBg: function (dataUrl) { send('setWidgetBg', [dataUrl]); },
+        clearWidgetBg: function () { send('clearWidgetBg', []); },
         version:  function () { return call('version'); },
         pinCode:  function () { return call('pinCode'); },
         setPinCode: function (v) { send('setPinCode', [v]); },
@@ -181,6 +184,29 @@ final class NativeBridge: NSObject {
             kvSet(k, v)
             // 网页里换车漆 / 车模后立刻同步给小组件，不用等下一次车况刷新
             if k == "icar.paint" || k == "icar.carModel" { syncWidgetAppearance() }
+            return
+        case "widgetLook":
+            // 网页换车漆/车模时直接把最终值传过来（不依赖 kv 落盘/读回，少一层时序问题）
+            let lookModel = args.first as? String ?? ""
+            let lookPaint = args.count > 1 ? (args[1] as? String ?? "") : ""
+            applyWidgetAppearance(model: lookModel, paint: lookPaint)
+            return
+        case "setWidgetBg":
+            // 网页裁好的空白桌面截图区域（data:image/jpeg;base64,...），存 App Group 当小组件背景
+            let dataUrl = carId
+            if let comma = dataUrl.range(of: ","),
+               let data = Data(base64Encoded: String(dataUrl[comma.upperBound...]),
+                               options: .ignoreUnknownCharacters),
+               data.count > 100, data.count < 8_000_000,
+               CarGroup.saveWidgetBackground(data) {
+                DebugLog.shared.add("小组件背景已保存 \(data.count) 字节")
+            } else {
+                DebugLog.shared.add("小组件背景保存失败")
+            }
+            return
+        case "clearWidgetBg":
+            CarGroup.clearWidgetBackground()
+            DebugLog.shared.add("小组件背景已清除")
             return
         case "setPinCode":
             var s = (args.first as? String ?? "").filter(\.isNumber)
@@ -403,16 +429,22 @@ final class NativeBridge: NSObject {
     }
 
     /// 把车模/车漆写进 App Group 的独立 key 并同步快照字段；换车漆/车模时立刻刷新小组件
-    private func syncWidgetAppearance() {
+    private func applyWidgetAppearance(model: String, paint: String) {
         guard CarGroup.available else { return }
-        let ap = currentWidgetAppearance()
+        let m = CarGroup.resolveModel(seriesCode: Store.get("seriesCode") ?? "", saved: model)
+        let p = CarGroup.resolvePaint(paint)
         if var s = CarGroup.load() {
-            s.modelKey = ap.model
-            s.paintKey = ap.paint
+            s.modelKey = m
+            s.paintKey = p
             CarGroup.saveQuiet(s)
         }
-        let changed = CarGroup.setWidgetAppearance(model: ap.model, paint: ap.paint)
-        DebugLog.shared.add("小组件外观 \(ap.model)_\(ap.paint) 已变=\(changed ? "1" : "0")")
+        let changed = CarGroup.setWidgetAppearance(model: m, paint: p)
+        DebugLog.shared.add("小组件外观 \(m)_\(p) 已变=\(changed ? "1" : "0")")
+    }
+
+    private func syncWidgetAppearance() {
+        let ap = currentWidgetAppearance()
+        applyWidgetAppearance(model: ap.model, paint: ap.paint)
     }
 
     /// App 回前台时兜底再同步一次（防止切后台太快 kvSet 任务没跑完 / 旧快照里是旧车漆）

@@ -293,6 +293,10 @@
           <div class="set-txt"><b>外观</b><span>背景图片、卡片质感、字体和强调色</span></div>
           <span class="go">调整</span>
         </div>
+        <div class="set-row" id="row-widget-bg">
+          <div class="set-txt"><b>小组件透明背景</b><span>用空白桌面截图裁一块当小组件背景（实验）</span></div>
+          <span class="go">设置</span>
+        </div>
       </div>
       <div class="set-hd">首页显示</div>
       <div class="set-list">
@@ -477,6 +481,29 @@
       <button class="pa-btn" id="pa-hide">隐藏</button>
     </div>
     <div class="pa-hint">删除＝服务端真删，所有设备都没了<br>隐藏＝只在这台手机不显示</div>
+  </div>
+</div>
+
+<div class="sheet" id="wbg-sheet">
+  <div class="sheet-hd">
+    <span>小组件透明背景</span>
+    <span class="sheet-x" id="wbg-x">关闭</span>
+  </div>
+  <div class="sheet-bd">
+    <div class="set-hd">把「车况」小组件放在某个桌面页，先把这一页的图标/小组件清空（或挪到别页），保持同一张壁纸和同一页截一张空白桌面图；选图后拖动虚框到小组件所在位置，保存后回桌面看。桌面壁纸的「透视缩放」建议关掉。</div>
+    <input type="file" id="wbg-file" accept="image/*" style="display:none">
+    <div class="th-btns">
+      <button class="th-btn primary" id="wbg-pick">选择桌面截图</button>
+      <button class="th-btn" id="wbg-clear">清除透明背景</button>
+    </div>
+    <div class="wbg-stage" id="wbg-stage" style="display:none">
+      <img id="wbg-img" alt="">
+      <div class="wbg-crop" id="wbg-crop"></div>
+    </div>
+    <div class="th-btns" id="wbg-save-row" style="display:none">
+      <button class="th-btn primary" id="wbg-save">保存为小组件背景</button>
+    </div>
+    <div class="loc-note">桌面小组件没法直接透壁纸，这里用你截的壁纸图对齐成“假透明”。裁切比例按 4×2 中号小组件（约 2.14:1）算；位置不准则重新裁。</div>
   </div>
 </div>
 

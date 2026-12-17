@@ -19,6 +19,20 @@ SwiftUI 写的车控 App，界面用 iOS 原生毛玻璃材质（`.ultraThinMate
 
 ## 更新记录
 
+### v1.18 (41)
+- **修换车漆/车模小组件不同步**：网页 `choosePaint`/`chooseModel` 直接调新桥方法
+  `Native.widgetLook(model, paint)`，原生立刻写 App Group 独立 key（`icar.widgetModel/icar.widgetPaint`）、
+  同步快照并 `reloadAllTimelines()`；不再依赖 `kvSet` 落盘/车况刷新那条路。`chooseModel` 改为通知后
+  延迟 250ms 再 `location.reload()`，避免消息还没送到页面就重载。
+- **背景改回中性玻璃**：v1.16/1.17 的 `.containerBackground(.clear)` 在真机落回系统白底（纯白），
+  公开 API 清不掉；改回自绘中性深灰蓝玻璃（白色高光 + 细亮边，无彩色光晕），白字清晰。
+- **新增「小组件透明背景」（假透明，实验）**：设置 → 外观与首页 → 小组件透明背景；
+  选一张同一页的空白桌面截图，拖动虚线框到 4×2 小组件位置，保存（JPEG 存 App Group
+  `widget-bg.jpg`）；组件 `CarStatusEntry.bgData` 读它铺在内容底下。桌面壁纸的透明在 iOS 上公开
+  API 做不到（扩展读不到壁纸、系统容器也不给清底），这用截图对齐做近似；iOS 26/27 若容器背景
+  被系统替换则仍显示系统玻璃。桌面「透视缩放」建议关掉，壁纸/页面/位置变了要重截重裁。
+- `iCar/WebHashes.swift` 已按新 `index.html`/`app.css`/`app.js` 回写。
+
 ### v1.17 (40)
 - **再修「小组件车模/车漆不跟 App 变」**：
   - 车模/车漆改为在 `TimelineProvider` 里解析好写进 `CarStatusEntry`（`model` / `paint` 字段），

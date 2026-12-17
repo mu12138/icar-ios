@@ -150,6 +150,34 @@ enum CarGroup {
         return changed
     }
 
+    // MARK: 小组件壁纸背景（用户截的空白桌面图裁切块，App Group 文件）
+
+    private static let widgetBgName = "widget-bg.jpg"
+
+    static var widgetBackgroundURL: URL? {
+        containerURL?.appendingPathComponent(widgetBgName)
+    }
+
+    static func widgetBackgroundData() -> Data? {
+        guard let u = widgetBackgroundURL, let d = try? Data(contentsOf: u), !d.isEmpty else { return nil }
+        return d
+    }
+
+    @discardableResult
+    static func saveWidgetBackground(_ data: Data) -> Bool {
+        guard let u = widgetBackgroundURL else { return false }
+        do {
+            try data.write(to: u, options: .atomic)
+            requestReload()
+            return true
+        } catch { return false }
+    }
+
+    static func clearWidgetBackground() {
+        if let u = widgetBackgroundURL { try? FileManager.default.removeItem(at: u) }
+        requestReload()
+    }
+
     /// 小组件渲染时取车型/车漆：优先独立 key；升级后还没写过就退回快照里的值
     static func widgetAppearance(fallback: (model: String, paint: String)) -> (model: String, paint: String) {
         let d = defaults

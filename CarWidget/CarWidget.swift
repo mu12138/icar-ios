@@ -13,6 +13,8 @@ struct CarStatusEntry: TimelineEntry {
     // 车模/车漆在 extension 里解析好放进 entry；SwiftUI 视图渲染时不再读 App Group
     var model: String = "c211"
     var paint: String = "white"
+    // 假透明壁纸裁切块（没有就是 nil，用玻璃背景）
+    var bgData: Data? = nil
 }
 
 struct CarStatusProvider: TimelineProvider {
@@ -41,7 +43,8 @@ struct CarStatusProvider: TimelineProvider {
         let snap = CarGroup.load()
         let ap = appearance(snap)
         completion(CarStatusEntry(date: Date(), snap: snap, available: CarGroup.available,
-                                  model: ap.model, paint: ap.paint))
+                                  model: ap.model, paint: ap.paint,
+                                  bgData: CarGroup.widgetBackgroundData()))
     }
 
     func getTimeline(in context: Context, completion: @escaping (Timeline<CarStatusEntry>) -> Void) {
@@ -55,15 +58,16 @@ struct CarStatusProvider: TimelineProvider {
             }
             // 拉完车况再解析车模/车漆，避免用刷新前的旧值
             let ap = appearance(snap)
+            let bg = CarGroup.widgetBackgroundData()
             let action = CarGroup.lastAction()
             let entry = CarStatusEntry(date: Date(), snap: snap, available: CarGroup.available,
-                                       action: action, model: ap.model, paint: ap.paint)
+                                       action: action, model: ap.model, paint: ap.paint, bgData: bg)
             var entries = [entry]
             if action != nil {
                 // 45 秒后把操作反馈条去掉（不用等人点开 App）
                 entries.append(CarStatusEntry(date: Date().addingTimeInterval(45), snap: snap,
                                               available: CarGroup.available, action: nil,
-                                              model: ap.model, paint: ap.paint))
+                                              model: ap.model, paint: ap.paint, bgData: bg))
             }
             let next = Date().addingTimeInterval(15 * 60)
             completion(Timeline(entries: entries, policy: .after(next)))
@@ -85,52 +89,72 @@ private extension Color {
     }
 }
 
-/// iOS 16 兜底的玻璃背景：透明底 + 中性白色高光与细亮边。
-/// iOS 17+ 走 `.containerBackground(.clear, for: .widget)`，由系统决定玻璃/壁纸效果
-/// （小组件扩展拿不到壁纸，不能自己 backdrop-filter）。
+/// 中性液态玻璃：深灰蓝玻璃底 + 白色高光 + 细亮边（不要四色光晕）。
+/// 桌面小组件扩展拿不到壁纸，也没法自己做 backdrop-filter；公开 API 也清不掉系统底色
+/// （`.containerBackground(.clear)` 在没被系统替换的环境下会落回白底），所以这里画一层
+/// 可控的玻璃质感，白字深浅都清楚。
 private struct WidgetGlassBackdrop: View {
     var body: some View {
         ZStack {
-            Color.clear
-            // 很淡的底衬（中性，不带彩色），保证白字在亮壁纸上也能看清
-            LinearGradient(colors: [Color.black.opacity(0.05), Color.black.opacity(0.16)],
-                           startPoint: .top, endPoint: .bottom)
+            // 中性深灰蓝玻璃底（不带彩色光晕）
+            LinearGradient(colors: [Color(hex: "#222B3B"), Color(hex: "#111725")],
+                           startPoint: .topLeading, endPoint: .bottomTrailing)
             // 左上到中间的白色玻璃反光
-            LinearGradient(colors: [Color.white.opacity(0.26), Color.white.opacity(0.06), Color.white.opacity(0)],
+            LinearGradient(colors: [Color.white.opacity(0.20), Color.white.opacity(0.05), Color.white.opacity(0)],
                            startPoint: .topLeading, endPoint: UnitPoint(x: 0.55, y: 0.45))
             // 右下角一丝反射
-            LinearGradient(colors: [Color.white.opacity(0), Color.white.opacity(0.10)],
+            LinearGradient(colors: [Color.white.opacity(0), Color.white.opacity(0.08)],
                            startPoint: .center, endPoint: .bottomTrailing)
         }
         .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: 22, style: .continuous)
                 .strokeBorder(
-                    LinearGradient(colors: [Color.white.opacity(0.62),
-                                            Color.white.opacity(0.18),
-                                            Color.white.opacity(0.10),
-                                            Color.white.opacity(0.38)],
+                    LinearGradient(colors: [Color.white.opacity(0.55),
+                                            Color.white.opacity(0.14),
+                                            Color.white.opacity(0.08),
+                                            Color.white.opacity(0.30)],
                                    startPoint: .topLeading, endPoint: .bottomTrailing),
                     lineWidth: 1)
         )
     }
 }
 
+/// 背景：有用户裁好的壁纸块就铺壁纸图（假透明），否则用中性玻璃
+private struct WidgetBackdrop: View {
+    var bgData: Data? = nil
+
+    @ViewBuilder
+    var body: some View {
+        if let d = bgData, let ui = UIImage(data: d) {
+            GeometryReader { geo in
+                Image(uiImage: ui)
+                    .resizable()
+                    .scaledToFill()
+                    .frame(width: geo.size.width, height: geo.size.height)
+                    .clipped()
+            }
+        } else {
+            WidgetGlassBackdrop()
+        }
+    }
+}
+
 private struct WidgetSurface: ViewModifier {
+    var bgData: Data? = nil
+
     @ViewBuilder
     func body(content: Content) -> some View {
         if #available(iOS 17.0, *) {
-            // 透明交给系统：iOS 17–25 直接透出壁纸；iOS 26/27 由系统画液态玻璃容器
-            // （系统会替换容器背景，自己再画一层渐变反而挡在玻璃后面显不透明）
-            content.containerBackground(.clear, for: .widget)
+            content.containerBackground(for: .widget) { WidgetBackdrop(bgData: bgData) }
         } else {
-            content.padding(14).background(WidgetGlassBackdrop())
+            content.padding(14).background(WidgetBackdrop(bgData: bgData))
         }
     }
 }
 
 private extension View {
-    func widgetSurface() -> some View { modifier(WidgetSurface()) }
+    func widgetSurface(bgData: Data? = nil) -> some View { modifier(WidgetSurface(bgData: bgData)) }
 }
 
 // MARK: - 小组件（布局照安卓 widget_car.xml：上半车况 + 车模，下半四个图标按钮）
@@ -161,7 +185,7 @@ struct CarStatusEntryView: View {
                         .padding(.top, 6)
                 }
             }
-            .widgetSurface()
+            .widgetSurface(bgData: entry.bgData)
     }
 
     private func content(_ s: CarGroup.Snapshot?) -> some View {

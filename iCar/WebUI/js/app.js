@@ -157,10 +157,20 @@ function paintOf(k) { return PAINTS.find(p => p.k === k) || PAINTS[0]; }
 window.CAR_MODEL_FILE = currentModelFile();
 window.CAR_PAINT = paintOf(paintKey()).hex;
 
+// 换车漆/车模时把最终外观直接告诉原生：立刻写 App Group 并刷新小组件，不等下一次车况刷新
+function notifyWidgetLook() {
+  if (!hasNative) return;
+  try {
+    if (typeof Native.widgetLook === 'function') Native.widgetLook(currentModelKey(), paintKey());
+  } catch (e) {}
+}
+
 function chooseModel(key) {
   if (key === 'auto') store.del(MODEL_KEY);
   else store.set(MODEL_KEY, key);
-  location.reload();
+  notifyWidgetLook();
+  // 留一点时间让原生桥收完外观消息再刷新页面
+  setTimeout(() => location.reload(), 250);
 }
 
 function renderModelSheet() {
@@ -220,6 +230,112 @@ function choosePaint(k) {
   window.CAR_PAINT = p.hex;
   if (window.vehicle3D && window.vehicle3D.applyPaint) window.vehicle3D.applyPaint(p.hex);
   renderPaintRow();
+  notifyWidgetLook();
+}
+
+
+// ---------------- 小组件透明背景：空白桌面截图裁一块当小组件背景 ----------------
+// 桌面小组件扩展拿不到壁纸，公开 API 也没法让容器透明（clear 会落回白底）；
+// 这里把用户截的同一页空白桌面图裁成小组件大小，存 App Group 让组件铺在内容底下（“假透明”）。
+let wbgNatural = null;
+let wbgBox = null;
+
+function wbgLayoutCrop() {
+  const img = $('wbg-img'), crop = $('wbg-crop');
+  if (!img || !crop || !img.clientWidth) return;
+  const iw = img.clientWidth, ih = img.clientHeight;
+  const cw = Math.round(iw * 0.867);
+  let ch = Math.round(cw / 2.14);
+  if (ch > ih) ch = ih;
+  if (!wbgBox) wbgBox = { x: Math.round((iw - cw) / 2), y: Math.round(ih * 0.12), w: cw, h: ch };
+  // 窗口尺寸变了就按比例收回来
+  if (wbgBox.w !== cw || wbgBox.h !== ch) {
+    wbgBox.x = Math.max(0, Math.min(iw - cw, wbgBox.x));
+    wbgBox.y = Math.max(0, Math.min(ih - ch, wbgBox.y));
+    wbgBox.w = cw; wbgBox.h = ch;
+  }
+  wbgBox.x = Math.max(0, Math.min(iw - wbgBox.w, wbgBox.x));
+  wbgBox.y = Math.max(0, Math.min(ih - wbgBox.h, wbgBox.y));
+  crop.style.left = wbgBox.x + 'px';
+  crop.style.top = wbgBox.y + 'px';
+  crop.style.width = wbgBox.w + 'px';
+  crop.style.height = wbgBox.h + 'px';
+}
+
+function bindWidgetBg() {
+  const row = $('row-widget-bg'), sheet = $('wbg-sheet'), file = $('wbg-file'), stage = $('wbg-stage');
+  const img = $('wbg-img'), crop = $('wbg-crop'), saveRow = $('wbg-save-row');
+  if (!row || !sheet || !file || !stage || !img || !crop || !saveRow) return;
+
+  row.addEventListener('click', () => { sheet.classList.add('show'); wbgLayoutCrop(); });
+  $('wbg-x').addEventListener('click', () => sheet.classList.remove('show'));
+  $('wbg-pick').addEventListener('click', () => { file.value = ''; file.click(); });
+  $('wbg-clear').addEventListener('click', () => {
+    if (hasNative && typeof Native.clearWidgetBg === 'function') {
+      try { Native.clearWidgetBg(); toast('已清除透明背景，回桌面看效果', 'ok'); } catch (e) { toast('清除失败', 'err'); }
+    } else toast('当前环境不支持', 'err');
+  });
+
+  file.addEventListener('change', () => {
+    const f = file.files && file.files[0];
+    if (!f) return;
+    const url = URL.createObjectURL(f);
+    img.onload = () => {
+      try { URL.revokeObjectURL(url); } catch (e) {}
+      wbgNatural = { w: img.naturalWidth, h: img.naturalHeight };
+      wbgBox = null;
+      stage.style.display = 'block';
+      saveRow.style.display = 'flex';
+      wbgLayoutCrop();
+      requestAnimationFrame(wbgLayoutCrop);
+      setTimeout(wbgLayoutCrop, 120);
+    };
+    img.onerror = () => { try { URL.revokeObjectURL(url); } catch (e) {} toast('图片读取失败', 'err'); };
+    img.src = url;
+  });
+
+  // 拖动虚框
+  let drag = null;
+  crop.addEventListener('pointerdown', e => {
+    if (!wbgBox) return;
+    drag = { px: e.clientX, py: e.clientY, x: wbgBox.x, y: wbgBox.y };
+    try { crop.setPointerCapture(e.pointerId); } catch (x) {}
+    e.preventDefault();
+  });
+  crop.addEventListener('pointermove', e => {
+    if (!drag || !wbgBox) return;
+    const iw = img.clientWidth, ih = img.clientHeight;
+    wbgBox.x = Math.max(0, Math.min(iw - wbgBox.w, drag.x + (e.clientX - drag.px)));
+    wbgBox.y = Math.max(0, Math.min(ih - wbgBox.h, drag.y + (e.clientY - drag.py)));
+    wbgLayoutCrop();
+    e.preventDefault();
+  });
+  const endDrag = () => { drag = null; };
+  crop.addEventListener('pointerup', endDrag);
+  crop.addEventListener('pointercancel', endDrag);
+  window.addEventListener('resize', () => { if (stage.style.display !== 'none') wbgLayoutCrop(); });
+
+  $('wbg-save').addEventListener('click', () => {
+    if (!wbgNatural || !wbgBox || !img.clientWidth) { toast('先选一张桌面截图', 'err'); return; }
+    if (!hasNative || typeof Native.setWidgetBg !== 'function') { toast('当前环境不支持', 'err'); return; }
+    const sx = wbgNatural.w / img.clientWidth, sy = wbgNatural.h / img.clientHeight;
+    const sw = Math.round(wbgBox.x * sx), sh = Math.round(wbgBox.y * sy);
+    const sw2 = Math.max(1, Math.round(wbgBox.w * sx)), sh2 = Math.max(1, Math.round(wbgBox.h * sy));
+    const cw = Math.min(1200, sw2);
+    const chh = Math.max(1, Math.round(cw * sh2 / sw2));
+    const cv = document.createElement('canvas');
+    cv.width = cw; cv.height = chh;
+    const ctx = cv.getContext('2d');
+    ctx.drawImage(img, sw, sh, sw2, sh2, 0, 0, cw, chh);
+    let dataUrl = '';
+    try { dataUrl = cv.toDataURL('image/jpeg', 0.92); } catch (e) {}
+    if (!dataUrl) { toast('裁切失败', 'err'); return; }
+    try {
+      Native.setWidgetBg(dataUrl);
+      toast('已保存小组件背景，回桌面看效果', 'ok');
+      sheet.classList.remove('show');
+    } catch (e) { toast('保存失败', 'err'); }
+  });
 }
 
 // ---------------- 图标 ----------------
@@ -2537,6 +2653,7 @@ function bindApp() {
     $('model-sheet').classList.add('show');
   });
   $('model-x').addEventListener('click', () => $('model-sheet').classList.remove('show'));
+  bindWidgetBg();
   $('card-loc').addEventListener('click', () => {
     const t = $('loc-sub').textContent.split(' · ')[0].split(', ');
     if (t.length === 2) api.openMap(parseFloat(t[0]), parseFloat(t[1]));

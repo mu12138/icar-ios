@@ -1,6 +1,6 @@
 # 交接：岁岁长安 · iOS 原生版（2026-12-15）
 
-> 文档版本：2026-12-17（对应 App **1.17 / 40**）
+> 文档版本：2026-12-17（对应 App **1.18 / 41**）
 > 新会话先读这篇，再读同目录 `AGENTS.md`。读完就能干活，不用问上下文。
 
 ---
@@ -15,7 +15,7 @@ iOS 客户端是个**原生外壳**：界面用安卓那套网页（`iCar/WebUI`
 
 | 项 | 值 |
 |---|---|
-| 版本 | **1.17 (40)**（`project.yml` 四个字段一起改，`release-ios.sh` 会自动改；CarWidget 也各有一份） |
+| 版本 | **1.18 (41)**（`project.yml` 四个字段一起改，`release-ios.sh` 会自动改；CarWidget 也各有一份） |
 | 最低系统 | **iOS 16.0**（`deploymentTarget.iOS`；所有后续版本都不许上调，出包后核 Info.plist） |
 | 仓库 | `https://github.com/mu12138/icar-ios`（main，**必须公开**，见 §7） |
 | 出包落点 | `/1000/AI/icar-mod/分享/`、夸克「iOS 测试版」（ipa）；zip 流程见 §5 |
@@ -51,6 +51,13 @@ iOS 客户端是个**原生外壳**：界面用安卓那套网页（`iCar/WebUI`
 - **v1.17 (40)**：车模/车漆在 `TimelineProvider` 里解析后写进 `CarStatusEntry.model/paint`，视图渲染阶段
   不再读 App Group；App Group 写入后先 `synchronize()` 再 reload；小组件车模资源补齐 78 张 PNG 并优先 PNG
   （WebP 仅兜底），生成脚本改为输出 PNG。`update/version.json` 已按用户要求推 code=37 / 1.14 更新条。
+- **v1.18 (41)**：新增桥方法 `Native.widgetLook(model, paint)`，网页 `choosePaint/chooseModel` 直接调它、
+  原生立刻写独立 key + 同步快照 + reload（不依赖 kv/full 车况刷新）；`chooseModel` 通知后延迟 250ms 再
+  reload。背景：`.containerBackground(.clear)` 真机落回纯白，改回自绘中性深灰蓝玻璃
+  （白色高光 + 细亮边，无四色光晕）。**新增「小组件透明背景」（假透明实验）**：设置 → 外观与首页 →
+  小组件透明背景，选空白桌面截图拖框裁成 2.14:1 → `Native.setWidgetBg(dataUrl)` 存 App Group
+  `widget-bg.jpg` → `CarStatusEntry.bgData` → `containerBackground` 里 `WidgetBackdrop` 铺图；
+  `Native.clearWidgetBg()` 清除。WebHashes 已回写。
 
 ## 3. 目录
 
@@ -110,11 +117,16 @@ iOS 客户端是个**原生外壳**：界面用安卓那套网页（`iCar/WebUI`
 ### 4.1 桌面小组件（CarWidget，对照官方 长安控车 1.11.8）
 
 - 两个 widget：`CarStatusWidget`（4×2，安卓同款布局，含车模）、`CarQuickWidget`（2×2 / 4×2，四按钮）。
-- **外观**：v1.16 起 iOS 17+ **不自绘背景**，直接 `.containerBackground(.clear, for: .widget)`：
-  iOS 17–25 透出壁纸；iOS 26/27 系统强制在桌面小组件外套液态玻璃容器
-  （公开 API 拿不掉，`containerBackground` 里画的东西会被系统背景替换），所以「壁纸完全透出」做不到，
-  看到的是系统玻璃。iOS 16 走 `.padding(14).background(WidgetGlassBackdrop())` 兜底
-  （透明底 + 中性白高光 + 细亮边，无彩色光晕）。
+- **外观**：v1.18 起 iOS 17+ 和 iOS 16 都用 `WidgetBackdrop`：有用户裁好的壁纸块
+  （App Group `widget-bg.jpg`，存在 `CarStatusEntry.bgData`）就铺壁纸图（假透明），否则用中性玻璃
+  `WidgetGlassBackdrop`（深灰蓝玻璃底 + 白色高光 + 细亮边，无彩色光晕）。iOS 17+ 走
+  `containerBackground(for: .widget) { WidgetBackdrop(bgData:) }`，iOS 16 走 `.padding(14).background(...)`。
+  **`.containerBackground(.clear)` 真机落回纯白**（系统不给透壁纸），iOS 26/27 桌面小组件还会被系统套
+  自己的液态玻璃容器（公开 API 拿不掉；若容器背景被系统替换，截图背景也会被换掉）。
+- **透明背景（假透明）**：设置 → 外观与首页 → 小组件透明背景 → 选空白桌面截图 → 拖 2.14:1 虚框到
+  4×2 小组件位置 → 保存（`Native.setWidgetBg(dataUrl)` → `CarGroup.saveWidgetBackground` 写 App Group
+  `widget-bg.jpg` 并 reload）；清除用 `Native.clearWidgetBg()`。裁切在网页 canvas 里做
+  （`bindWidgetBg`/`wbgLayoutCrop`，app.js）；Android/无 Native 环境点了会提示不支持。
 - **车模**：`CarWidget/car/<model>_<paint>.png`（78 张）+ `<model>.png`（白漆兜底）是
   `scripts/gen-widget-cars.js` 用 App 的 `iCar/WebUI/js/viewer3d.js` + `iCar/CarWeb/3D/*.glb` + 6 种车漆
   离线渲染的透明底图（13 车型 × 6 车漆，与 App 内同一个相机角度/灯光/车漆 hex）；旧的 `*.webp` 只作兜底。
@@ -126,7 +138,9 @@ iOS 客户端是个**原生外壳**：界面用安卓那套网页（`iCar/WebUI`
   `NativeBridge.syncWidgetAppearanceFromStore()` 兜底同步一次。**v1.17 起车模/车漆在
   `TimelineProvider` 里解析并写进 `CarStatusEntry.model/paint`**，视图渲染时不再读 App Group（避免渲染阶段
   读不到）；App Group 写入后先 `synchronize()` 再 reload。组件取图优先 PNG（`UIImage` 对 WebP 支持受系统版本
-  影响）、再 WebP、最后 `<model>.png`。
+  影响）、再 WebP、最后 `<model>.png`。**v1.18 起网页 `choosePaint/chooseModel` 直接调桥
+  `Native.widgetLook(model, paint)`**（`NativeBridge.handle` case `widgetLook` → `applyWidgetAppearance`：
+  写独立 key + 快照 + reload），不再依赖 kv 落盘/车况刷新；`chooseModel` 发通知后 250ms 再 reload。
 - **数据**：App Group `group.cn.icar.native` 存 `CarGroup.Snapshot`（`icar.statusSnapshot`，Codable JSON）、
   `CarGroup.commands`、车名、操作反馈，以及车模/车漆独立 key。App 每次 status 组装（`NativeBridge.syncWidget`）
   写快照；`CarGroup.save` 只在显示内容真的变了时才 reload（网页亮屏每 45 秒拉一次车况，无变化不刷新），
@@ -189,11 +203,11 @@ cd /1000/AI/icar-mod/ios-native
 3. **与安卓的差距**（基准安卓正式版 7.9.39 / 406；**天气主题不做**，用户 2026-12-11 明确；iOS 快捷指令已做 = App Intents）：
    霓虹主题、行车记录仪、车模透明、多车设置按车隔离（目前只切车 carId/车型/vin/控车码）、卡片点按切换、快捷指令排序、360 照片删除/隐藏（目前长按隐藏是本机）等，按用户点名「挑功能」搬。
 4. **状态栏颜色**：新拟态 / 柔和浅底时 iOS 状态栏文字色暂未跟随（桥里没有对应方法，需要时再加）。
-5. **小组件透明**：v1.16 起 iOS 17+ `.containerBackground(.clear)`。iOS 17–25 可透出壁纸；iOS 26/27
-   系统给每个桌面小组件套自己的液态玻璃容器（带亮边），公开接口去不掉，`containerBackground` 里画的东西
-   会被替换，所以无法让壁纸直接透出（要完全透出只能走私有 API `CHSWidgetDescriptor.setTransparent`，
-   不稳定且不适合长期用，参考 GitHub Rabetv/ios-transparent-widget 的结论）。需要「假透明」时可另做
-   壁纸截图裁切方案（用户选空白桌面截图 + 位置，组件把对应区域当背景画）。
+5. **小组件透明**：v1.16/1.17 的 `.containerBackground(.clear)` 在真机落回系统白底（纯白），不是透明；
+   桌面小组件公开 API 没法透出壁纸（扩展读不到壁纸，系统容器强制背景；iOS 26/27 还会系统套液态玻璃
+   容器，参考 GitHub Rabetv/ios-transparent-widget 的结论 —— 完全透出只能私有 API
+   `CHSWidgetDescriptor.setTransparent`，不稳）。v1.18 改回自绘中性玻璃 + 加「假透明」截图方案
+   （设置 → 外观与首页 → 小组件透明背景）；若系统替换容器背景，假透明图也会被换掉。
 6. **360 照片打不开**：v1.14 修了协议相对 URL 归一 + 先直连再代理；若真机仍失败，提示条会带地址前缀，
    `bridge.log` 里有「照片代理失败/拒绝」，让用户发那行。安卓 7.9.39 网页仍是直连 `it.url`，若安卓同样现象另修。
 
@@ -230,8 +244,9 @@ cd /1000/AI/icar-mod/ios-native
   `<model>_<paint>.png`，代码 PNG → WebP → `<model>.png` 兜底。
 - **别在每次 status 都 `reloadAllTimelines`**：网页亮屏每 45 秒拉一次车况，`CarGroup.save` 现在对比
   旧快照，显示内容（车况/车名/车模车漆等）真变了才 reload；外观变化单独走 `setWidgetAppearance` 立即刷新。
-- **iOS 26/27 桌面小组件透明不了**：系统强制套液态玻璃容器，`.containerBackground(.clear)` 会被系统
-  替换成它的玻璃；这是平台限制，不要再花时间调 `containerBackground` 的渐变了。
+- **桌面小组件透明不了**：`.containerBackground(.clear)` 在真机会落回系统底色（纯白），iOS 26/27 还会被
+  系统强制套液态玻璃容器；公开 API 没法让壁纸透出（要做得用空白桌面截图裁切当背景的假透明方案）。
+  不要再靠 `containerBackground` 调透明了；v1.18 已改回中性玻璃自绘背景。
 - **小组件扩展进程读不到 App 的 Keychain**（默认访问组不同），App Group 可用时靠 `Store` 镜像 `store.<key>`；
   `UserDefaults(suiteName:)` 没权限时也可能非 nil，判定可用性用 `FileManager.containerURL(forSecurityApplicationGroupIdentifier:)`。
 - **小组件 TimelineProvider 里拉完车况要 `CarGroup.saveQuiet`**（不 `reloadAllTimelines`），否则自己触发自己。
