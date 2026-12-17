@@ -1,6 +1,6 @@
 # 交接：岁岁长安 · iOS 原生版（2026-12-15）
 
-> 文档版本：2026-12-17（对应 App **1.24 / 47**）
+> 文档版本：2026-12-17（对应 App **1.25 / 48**）
 > 新会话先读这篇，再读同目录 `AGENTS.md`。读完就能干活，不用问上下文。
 
 ---
@@ -15,7 +15,7 @@ iOS 客户端是个**原生外壳**：界面用安卓那套网页（`iCar/WebUI`
 
 | 项 | 值 |
 |---|---|
-| 版本 | **1.24 (47)**（`project.yml` 四个字段一起改，`release-ios.sh` 会自动改；CarWidget 也各有一份） |
+| 版本 | **1.25 (48)**（`project.yml` 四个字段一起改，`release-ios.sh` 会自动改；CarWidget 也各有一份） |
 | 最低系统 | **iOS 16.0**（`deploymentTarget.iOS`；所有后续版本都不许上调，出包后核 Info.plist） |
 | 仓库 | `https://github.com/mu12138/icar-ios`（main，**必须公开**，见 §7） |
 | 出包落点 | `/1000/AI/icar-mod/分享/`、夸克「iOS 测试版」（ipa）；zip 流程见 §5 |
@@ -99,6 +99,12 @@ iOS 客户端是个**原生外壳**：界面用安卓那套网页（`iCar/WebUI`
   `setModelStyle/currentModelStyleSetting`；App「车辆设置 → 小组件车模」单选（自动 + 13 车型），
   `Native.widgetStyleGet/widgetStyleSet/widgetModel`；快照/待确认/反馈/回执改 `suisui.statusSnapshot(.bin)`、
   `suisui.widgetPending(.bin)`、`suisui.lastAction(.bin)`、`suisui.widgetSeen.bin`。
+- **v1.25 (48)**：删掉「小组件车模」设置入口/面板与 `widgetStyleGet/widgetStyleSet/widgetGroup/widgetDiag`
+  桥；小组件车模完全自动跟 App：`Settings` 只留 `carModelStyle`（当前车系 key，App 自动写）+
+  `widgetConfirm`，`NativeBridge.syncWidget/updateSnapshotModel` 写 `suisui.settings(.bin)` + 快照 modelKey；
+  `CarGroup.modelStyle(snapshot:)` 读设置/快照。车图从 `CarWidget/car/*.png` 改为
+  `CarWidget/Assets.xcassets/<model>.imageset`（编译进 Assets.car），widget 用 `UIImage(named:)`；
+  `gen-widget-cars.js` 输出 imageset。App Group 不可用时 toast 一次提示。
 
 ## 3. 目录
 
@@ -168,21 +174,21 @@ iOS 客户端是个**原生外壳**：界面用安卓那套网页（`iCar/WebUI`
   4×2 小组件位置 → 保存（`Native.setWidgetBg(dataUrl)` → `CarGroup.saveWidgetBackground` 写 App Group
   `widget-bg.jpg` 并 reload）；清除用 `Native.clearWidgetBg()`。裁切在网页 canvas 里做
   （`bindWidgetBg`/`wbgLayoutCrop`，app.js）；Android/无 Native 环境点了会提示不支持。
-- **车模**：`CarWidget/car/<model>.png`（13 个车型各一张固定侧图，白漆渲染；`scripts/gen-widget-cars.js`
-  每车型只出一张）。不再跟 App 内车漆、不再有 13×6 自选图；改成「每个车型一张预设侧图 + 自动/手动车型样式」：
-  - 共享设置 `CarGroup.Settings`（`carModelStyle`、`modelAuto`、`widgetConfirm`）存 App Group 的
-    UserDefaults `suisui.settings` 和容器文件 `suisui.settings.bin` 双份，读文件优先（`loadSettings/saveSettings`）。
-  - 自动（`modelAuto=true`）：`CarGroup.modelStyle(snapshot:)` 按快照 `modelKey`（App 当前车系）选 `<model>.png`；
-    网页换车模调 `Native.widgetModel(model)` → `NativeBridge.updateSnapshotModel` 写快照。
-  - 手动：网页「车辆设置 → 小组件车模」（`#wlook-sheet`，自动 + 13 车型单选）调 `Native.widgetStyleSet(style)`
-    → `CarGroup.setModelStyle`；打开时 `Native.widgetStyleGet()` 读当前设置。只影响小组件、不影响 App 内 3D 车模。
-  - 诊断：`Native.widgetGroup()`（App Group 可用 1/0）、`Native.widgetDiag()`（`小组件上次读取 <model>@<时间>`）。
+- **车模**：appex 资源目录 `CarWidget/Assets.xcassets/<model>.imageset`（13 个车型各一张固定白漆侧图，
+  `scripts/gen-widget-cars.js` 可重生成），小组件用 `UIImage(named: model)` 取图。**自动跟随 App 当前车系/车模，
+  没有小组件专属设置**：
+  - `CarGroup.Settings`（`carModelStyle` 当前车系 key、`widgetConfirm`）存 UserDefaults `suisui.settings` +
+    容器文件 `suisui.settings.bin` 双写，读文件优先（`loadSettings/saveSettings`）。
+  - App 每次 status 组装（`syncWidget`）或换车模（`Native.widgetModel` → `updateSnapshotModel`）都调
+    `CarGroup.setCarModelStyle(m)` 写共享设置，并更新快照 `modelKey`。
+  - 小组件 `CarGroup.modelStyle(snapshot:)` 先读设置里的车系 key，无效则退回快照 `modelKey`，最后 `c211`。
+  - App Group 不可用时 `NativeBridge.warnWidgetGroupOnce()` 在网页 toast 一次「小组件共享不可用：当前签名没有 App Group」。
 - **数据**：App Group `group.cn.icar.native` 存 `CarGroup.Snapshot`（`suisui.statusSnapshot` / `.bin`，JSON）、
-  `CarGroup.commands`、车名、操作反馈；车模样式走上面的设置。App 每次 status 组装（`NativeBridge.syncWidget`）
-  写快照；`CarGroup.save` 只在显示内容真的变了时才 reload（网页亮屏每 45 秒拉一次车况，无变化不刷新）。
+  `CarGroup.commands`、车名、操作反馈；App 每次 status 组装（`NativeBridge.syncWidget`）写快照；
+  `CarGroup.save` 只在显示内容真的变了时才 reload（网页亮屏每 45 秒拉一次车况，无变化不刷新）。
   小组件 `TimelineProvider` 自己拉：快照超 2 分钟或没有快照时，用 `CarIntentEngine.refreshSnapshotQuiet()`
   调 `/app2/api/car/data`（`saveQuiet` 只写不 reload，避免循环），15 分钟兜底；失败用缓存。
-  待确认/动作反馈/读取回执文件：`suisui.widgetPending(.bin)`、`suisui.lastAction(.bin)`、`suisui.widgetSeen.bin`。
+  待确认/动作反馈文件：`suisui.widgetPending(.bin)`、`suisui.lastAction(.bin)`。
 - **App 回前台**：`NativeBridge.syncWidgetAppearanceFromStore()` 同步二次确认开关与当前车系 key。
 - **按钮**：iOS 17+ `Button(intent: WidgetCommandIntent(command:))` 执行（`openAppWhenRun=false`）。
   开着「操作二次确认」时先在 App Group 记待确认指令并 reload，`WidgetConfirmOverlay` 盖一层

@@ -39,7 +39,6 @@ struct CarStatusProvider: TimelineProvider {
     func getSnapshot(in context: Context, completion: @escaping (CarStatusEntry) -> Void) {
         let snap = CarGroup.load()
         let model = CarGroup.modelStyle(snapshot: snap)
-        CarGroup.recordWidgetSeen(model: model)
         completion(CarStatusEntry(date: Date(), snap: snap, available: CarGroup.available,
                                   model: model,
                                   bgData: CarGroup.widgetBackgroundData(),
@@ -56,7 +55,6 @@ struct CarStatusProvider: TimelineProvider {
             }
             // 拉完车况再解析车模样式，避免用刷新前的旧值
             let model = CarGroup.modelStyle(snapshot: snap)
-            CarGroup.recordWidgetSeen(model: model)
             let bg = CarGroup.widgetBackgroundData()
             let action = CarGroup.lastAction()
             let pending = CarGroup.pendingConfirm()
@@ -301,11 +299,9 @@ struct CarStatusEntryView: View {
         }
     }
 
-    /// 小组件车图就是每个车型一张固定侧图（CarWidget/car/<model>.png）
+    /// 小组件车图是 appex 资源目录里的每车型一张固定侧图（Assets.xcassets/<model>）
     static func carImage(model: String) -> UIImage? {
-        guard let u = Bundle.main.url(forResource: model, withExtension: "png"),
-              let img = UIImage(contentsOfFile: u.path) else { return nil }
-        return img
+        UIImage(named: model)
     }
 
     // MARK: 底部四个按钮：解锁 / 锁车 / 空调 / 启动（同安卓 CMDS）

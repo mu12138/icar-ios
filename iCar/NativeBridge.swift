@@ -79,10 +79,6 @@ final class NativeBridge: NSObject {
         kvGet:    function (k) { return call('kvGet', [k]); },
         kvSet:    function (k, v) { send('kvSet', [k, v]); },
         widgetModel: function (model) { send('widgetModel', [model]); },
-        widgetStyleGet: function () { return call('widgetStyleGet'); },
-        widgetStyleSet: function (style) { send('widgetStyleSet', [style]); },
-        widgetGroup: function () { return call('widgetGroup'); },
-        widgetDiag: function () { return call('widgetDiag'); },
         setWidgetBg: function (dataUrl) { send('setWidgetBg', [dataUrl]); },
         clearWidgetBg: function () { send('clearWidgetBg', []); },
         widgetConfirm: function (on) { send('widgetConfirm', [on ? '1' : '0']); },
@@ -137,14 +133,6 @@ final class NativeBridge: NSObject {
             let k = args.first as? String ?? ""
             return kvValue(k)
         case "version": return versionString()
-        case "widgetGroup": return CarGroup.available ? "1" : "0"
-        case "widgetStyleGet": return CarGroup.currentModelStyleSetting()
-        case "widgetDiag":
-            if !CarGroup.available { return "no-group" }
-            if let seen = CarGroup.widgetSeen() {
-                return "\(seen.model)@\(Int(seen.at))"
-            }
-            return "none"
         case "pinCode": return Store.get("pinCode") ?? ""
         case "acDiag": return lastAcLog
         case "accepted": return gate.bool(forKey: "ok") ? "true" : "false"
@@ -205,14 +193,8 @@ final class NativeBridge: NSObject {
             DebugLog.shared.add("小组件二次确认=\(on != "0" ? "1" : "0")")
             return
         case "widgetModel":
-            // 网页选车模后，把当前车系 key 写进快照（小组件「自动」模式按它选侧图）
+            // 网页换车模/车系后，把当前车系 key 写进共享设置 + 快照（小组件按它取侧图）
             updateSnapshotModel(args.first as? String ?? "")
-            return
-        case "widgetStyleSet":
-            // 网页里选小组件车模：auto=跟随 App；或 13 个车型 key 之一
-            let style = args.first as? String ?? "auto"
-            let ok = CarGroup.setModelStyle(style)
-            DebugLog.shared.add("小组件车模 \(style) ok=\(ok ? "1" : "0")")
             return
         case "setWidgetBg":
             // 网页裁好的空白桌面截图区域（data:image/jpeg;base64,...），存 App Group 当小组件背景
@@ -430,29 +412,48 @@ final class NativeBridge: NSObject {
 
     // MARK: - 车况组装（逐字段照抄安卓 statusJson）
 
-    /// 把车况快照写进 App Group 并通知小组件刷新；modelKey 记当前车系（小组件「自动」模式用）
+    private var warnedNoGroup = false
+
+    /// App Group 不可用时提示一次（小组件读不到 App 写的数据，多半是签名没带 App Group）
+    private func warnWidgetGroupOnce() {
+        if warnedNoGroup { return }
+        warnedNoGroup = true
+        DispatchQueue.main.async { [weak self] in
+            guard let wv = self?.webView else { return }
+            wv.evaluateJavaScript(
+                "typeof toast==='function'&&toast('小组件共享不可用：当前签名没有 App Group','warn')",
+                completionHandler: nil)
+        }
+    }
+
+    /// 把车况快照写进 App Group 并通知小组件刷新；modelKey 记当前车系（小组件靠它取车模侧图）
     private func syncWidget(_ payload: [String: Any]) {
+        guard CarGroup.available else { warnWidgetGroupOnce(); return }
         var s = CarGroup.Snapshot(payload: payload)
         let custom = kvValue("icar.carName").trimmingCharacters(in: .whitespacesAndNewlines)
         let series = Store.get("seriesName") ?? ""
         s.carName = custom.isEmpty ? series : custom
-        s.modelKey = CarGroup.resolveModel(seriesCode: Store.get("seriesCode") ?? "",
-                                           saved: kvValue("icar.carModel"))
+        let m = CarGroup.resolveModel(seriesCode: Store.get("seriesCode") ?? "",
+                                      saved: kvValue("icar.carModel"))
+        s.modelKey = m
+        CarGroup.setCarModelStyle(m)
         CarGroup.save(s)
         CarGroup.saveCarName(s.carName)
     }
 
-    /// 把当前车系 key 同步进快照（网页换车模/App 回前台时调用）
+    /// 把当前车系 key 同步进共享设置 + 快照（网页换车模/App 回前台时调用）
     private func updateSnapshotModel(_ saved: String) {
         guard CarGroup.available else {
+            warnWidgetGroupOnce()
             DebugLog.shared.add("小组件车系同步失败：App Group 不可用")
             return
         }
         let m = CarGroup.resolveModel(seriesCode: Store.get("seriesCode") ?? "", saved: saved)
-        guard var s = CarGroup.load() else { return }
-        if s.modelKey == m { return }
-        s.modelKey = m
-        CarGroup.save(s)
+        CarGroup.setCarModelStyle(m)
+        if var s = CarGroup.load(), s.modelKey != m {
+            s.modelKey = m
+            CarGroup.save(s)
+        }
         DebugLog.shared.add("小组件车系 \(m)")
     }
 

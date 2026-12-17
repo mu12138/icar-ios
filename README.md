@@ -19,6 +19,20 @@ SwiftUI 写的车控 App，界面用 iOS 原生毛玻璃材质（`.ultraThinMate
 
 ## 更新记录
 
+### v1.25 (48)
+- **小组件车模设置彻底删除**：去掉车辆设置里的「小组件车模」入口和面板
+  （`row-widget-look` / `#wlook-sheet`）、`Native.widgetStyleGet/widgetStyleSet`、`Native.widgetGroup/widgetDiag`、
+  `CarGroup.setModelStyle` 等；小组件车模完全自动跟随 App 当前车系/车模，不再有任何小组件专属设置。
+- **自动同步车系**：`CarGroup.Settings` 只留 `carModelStyle`（当前车系 key，App 自动写入）+ `widgetConfirm`；
+  `NativeBridge.syncWidget` / `updateSnapshotModel` 每次把当前车系写进 `suisui.settings(.bin)` 并更新快照
+  `modelKey`；小组件 `CarGroup.modelStyle` 读共享设置（快照兜底），每个车型显示固定白漆侧图
+  （和官方一样：每车型一张图，不跟车漆）。
+- **车图改 appex 资源目录**：13 张图从 `CarWidget/car/*.png` 移到
+  `CarWidget/Assets.xcassets/<model>.imageset`（编译进 `Assets.car`），小组件用 `UIImage(named: model)` 取图；
+  `scripts/gen-widget-cars.js` 改成直接生成 imageset。
+- **App Group 不可用会提示**：App 写共享失败时网页 toast 一次
+  「小组件共享不可用：当前签名没有 App Group」。
+
 ### v1.24 (47)
 - **删掉自选车模车漆方案**：去掉 App 内「小组件外观」的车漆/车模双选、`Native.widgetLook`、
   `widget-look.json` 手动模式、13×6 车图（删 169 个旧 PNG/WebP），`CarWidget/car/` 只留 13 张

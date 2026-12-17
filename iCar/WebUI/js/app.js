@@ -174,8 +174,7 @@ function paintOf(k) { return PAINTS.find(p => p.k === k) || PAINTS[0]; }
 window.CAR_MODEL_FILE = currentModelFile();
 window.CAR_PAINT = paintOf(paintKey()).hex;
 
-// 小组件车模样式：auto 跟随 App 当前车系；也可在「车辆设置 → 小组件车模」里指定 13 个预设之一
-// 设置本身存在原生 App Group 的共享设置（suisui.settings / suisui.settings.bin），这里只负责传车系和选项
+// 小组件车模自动跟随 App 当前车系：这里只把当前车系 key 传给原生（写共享设置 + 快照）
 function widgetModelPush(model) {
   if (!hasNative || typeof Native.widgetModel !== 'function') return;
   try { Native.widgetModel(model); } catch (e) {}
@@ -188,7 +187,7 @@ function chooseModel(key) {
   if (key === 'auto') {
     try { autoKey = detectModelKey(api.state().seriesCode) || 'c211'; } catch (e) {}
   }
-  // 把当前车系 key 同步给原生（小组件「自动」模式按它选车模）
+  // 把当前车系 key 同步给原生（小组件按它取车模侧图）
   widgetModelPush(key === 'auto' ? autoKey : key);
   // 留一点时间让原生桥收完消息再刷新页面
   setTimeout(() => location.reload(), 250);
@@ -253,84 +252,6 @@ function choosePaint(k) {
   renderPaintRow();
 }
 
-
-// ---------------- 小组件车模（自动跟随 App 当前车系 / 手动指定一个预设车型） ----------------
-let wstyleCur = 'auto';
-
-function widgetStyleRefreshNote() {
-  const note = $('wlook-note');
-  if (!note) return;
-  const base = wstyleCur === 'auto'
-    ? `当前：自动（跟随 App 当前车系 ${byKey(currentModelKey()).code}）`
-    : `当前：手动 ${byKey(wstyleCur).code}`;
-  let tail = '';
-  if (hasNative && typeof Native.widgetGroup === 'function') {
-    try { if (Native.widgetGroup() !== '1') tail += ' · 当前签名没有 App Group，小组件读不到设置'; } catch (e) {}
-  }
-  if (hasNative && typeof Native.widgetDiag === 'function') {
-    try {
-      const diag = Native.widgetDiag();
-      if (diag === 'none') tail += ' · 小组件还没读取过';
-      else if (diag && diag.indexOf('@') > 0) {
-        const parts = diag.split('@');
-        const dt = new Date(Number(parts[1]) * 1000);
-        const hm = ('0' + dt.getHours()).slice(-2) + ':' + ('0' + dt.getMinutes()).slice(-2);
-        tail += ` · 小组件上次读取 ${parts[0]}（${hm}）`;
-      }
-    } catch (e) {}
-  }
-  note.textContent = base + tail;
-}
-
-function renderWidgetStyleSheet() {
-  const mg = $('wlook-models');
-  if (!mg) return;
-  mg.innerHTML = `
-    <div class="model-cell auto${wstyleCur === 'auto' ? ' on' : ''}" data-k="auto">
-      <div class="thumb"><span>自动</span></div>
-      <div class="mc">自动</div>
-      <div class="mt">跟随 App 当前车系</div>
-    </div>` + CAR_MODELS.map(m => `
-      <div class="model-cell${wstyleCur === m.key ? ' on' : ''}" data-k="${m.key}">
-        <div class="thumb"><img src="${MODEL_THUMBS[m.key] || ('3D/thumbs/' + m.key + '.jpg')}" alt=""></div>
-        <div class="mc">${m.code}</div>
-        <div class="mt">${m.type}</div>
-      </div>`).join('');
-  mg.querySelectorAll('.model-cell').forEach(el => {
-    el.onclick = () => {
-      wstyleCur = el.dataset.k;
-      if (hasNative && typeof Native.widgetStyleSet === 'function') {
-        try { Native.widgetStyleSet(wstyleCur); } catch (e) {}
-      }
-      renderWidgetStyleSheet();
-    };
-  });
-  widgetStyleRefreshNote();
-}
-
-function bindWidgetStyle() {
-  const row = $('row-widget-look'), sheet = $('wlook-sheet');
-  if (!row || !sheet) return;
-  row.addEventListener('click', () => {
-    let cur = 'auto';
-    if (hasNative && typeof Native.widgetStyleGet === 'function') {
-      try { cur = Native.widgetStyleGet() || 'auto'; } catch (e) {}
-    }
-    wstyleCur = (cur === 'auto' || byKey(cur)) ? cur : 'auto';
-    renderWidgetStyleSheet();
-    sheet.classList.add('show');
-  });
-  $('wlook-x').addEventListener('click', () => sheet.classList.remove('show'));
-  if ($('wlook-auto')) {
-    $('wlook-auto').addEventListener('click', () => {
-      wstyleCur = 'auto';
-      if (hasNative && typeof Native.widgetStyleSet === 'function') {
-        try { Native.widgetStyleSet('auto'); } catch (e) {}
-      }
-      renderWidgetStyleSheet();
-    });
-  }
-}
 
 // ---------------- 小组件透明背景：空白桌面截图裁一块当小组件背景 ----------------
 // 桌面小组件扩展拿不到壁纸，公开 API 也没法让容器透明（clear 会落回白底）；
@@ -2758,7 +2679,6 @@ function bindApp() {
   // 页面加载后把当前车系 + 二次确认开关推给原生（不依赖 kvSet 消息是否送达）
   try { widgetModelPush(currentModelKey()); } catch (e) {}
   try { if (hasNative && typeof Native.widgetConfirm === 'function') Native.widgetConfirm(needConfirm()); } catch (e) {}
-  bindWidgetStyle();
   $('card-loc').addEventListener('click', () => {
     const t = $('loc-sub').textContent.split(' · ')[0].split(', ');
     if (t.length === 2) api.openMap(parseFloat(t[0]), parseFloat(t[1]));

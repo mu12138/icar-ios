@@ -73,7 +73,7 @@ enum CarIntentEngine {
         snap.carName = CarGroup.carName().isEmpty
             ? (prev?.carName ?? (Store.get("carName") ?? ""))
             : CarGroup.carName()
-        // 车系 key 沿用 App 同步过来的值（小组件 modelAuto 时按它选车模）
+        // 车系 key 沿用 App 同步过来的值（小组件按它取车模侧图）
         snap.modelKey = prev?.modelKey ?? "c211"
         CarGroup.save(snap)
         return snap

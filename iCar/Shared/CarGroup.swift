@@ -37,19 +37,16 @@ enum CarGroup {
         if let u = sharedFile(name) { try? FileManager.default.removeItem(at: u) }
     }
 
-    /// 岁岁长安小组件设置：车模样式 + 是否自动 + 二次确认开关
+    /// 岁岁长安小组件设置：当前车系样式（自动跟 App）+ 二次确认开关
     struct Settings: Codable {
-        /// "auto" 或车型 key（c211…）
-        var carModelStyle: String = "auto"
-        /// true = 跟随 App 当前车系自动选小组件车模；false = 用 carModelStyle 指定
-        var modelAuto: Bool = true
+        /// 当前车系 key（c211…），App 换车系/车模时写入；小组件按它取侧图（空=还没写过）
+        var carModelStyle: String = ""
         /// 小组件按钮二次确认（默认开）
         var widgetConfirm: Bool = true
 
         init() {}
-        init(carModelStyle: String = "auto", modelAuto: Bool = true, widgetConfirm: Bool = true) {
+        init(carModelStyle: String = "", widgetConfirm: Bool = true) {
             self.carModelStyle = carModelStyle
-            self.modelAuto = modelAuto
             self.widgetConfirm = widgetConfirm
         }
     }
@@ -76,34 +73,22 @@ enum CarGroup {
         return true
     }
 
-    /// 小组件车模样式：手动指定优先，否则用 App 同步过来的当前车系（modelAuto）
+    /// 小组件车模：直接用 App 同步过来的当前车系（共享设置优先，快照兜底）
     static func modelStyle(snapshot: Snapshot?) -> String {
         let s = loadSettings()
-        if !s.modelAuto, modelKeys.contains(s.carModelStyle) { return s.carModelStyle }
+        if modelKeys.contains(s.carModelStyle) { return s.carModelStyle }
         if let k = snapshot?.modelKey, modelKeys.contains(k) { return k }
         return "c211"
     }
 
-    /// 设置小组件车模：传 "auto" 跟随 App，或 13 个车型 key 之一
+    /// App 换车系/车模时把当前车系 key 写进共享设置；变了才写并刷新
     @discardableResult
-    static func setModelStyle(_ style: String) -> Bool {
+    static func setCarModelStyle(_ style: String) -> Bool {
+        guard modelKeys.contains(style) else { return false }
         var s = loadSettings()
-        if style == "auto" {
-            s.modelAuto = true
-            s.carModelStyle = "auto"
-        } else if modelKeys.contains(style) {
-            s.modelAuto = false
-            s.carModelStyle = style
-        } else {
-            return false
-        }
+        if s.carModelStyle == style { return false }
+        s.carModelStyle = style
         return saveSettings(s)
-    }
-
-    /// 当前设置值："auto" 或车型 key
-    static func currentModelStyleSetting() -> String {
-        let s = loadSettings()
-        return s.modelAuto ? "auto" : s.carModelStyle
     }
 
     private static let snapshotKey = "suisui.statusSnapshot"
@@ -127,7 +112,7 @@ enum CarGroup {
         var tempIn: Int = 0
         var tempOut: Int = 0
         var updated: Double = 0
-        // 小组件车模用：当前车系 key（modelAuto 时小组件按它选车模样式）
+        // 小组件车模用：App 当前车系 key
         var modelKey: String? = "c211"
 
         /// 从服务端原始车况（/app2/api/car/data 的 data）组装，口径与网页一致
@@ -322,23 +307,6 @@ enum CarGroup {
         d.removeObject(forKey: pendingCmdKey)
         d.removeObject(forKey: pendingAtKey)
         _ = d.synchronize()
-    }
-
-    // MARK: 小组件读取回执（诊断用：组件刷新时把解析到的车模写回来，App 界面能看到）
-
-    private struct SeenState: Codable { var model: String; var at: Double }
-    private static let seenFileName = "suisui.widgetSeen.bin"
-
-    static func recordWidgetSeen(model: String) {
-        guard available else { return }
-        let st = SeenState(model: model, at: Date().timeIntervalSince1970)
-        if let data = try? JSONEncoder().encode(st) { writeSharedFile(seenFileName, data) }
-    }
-
-    static func widgetSeen() -> (model: String, at: Double)? {
-        guard let data = readSharedFile(seenFileName),
-              let st = try? JSONDecoder().decode(SeenState.self, from: data) else { return nil }
-        return (st.model, st.at)
     }
 
     // MARK: 操作反馈（小组件里显示「已下发 解锁」之类）

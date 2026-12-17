@@ -3,7 +3,7 @@
 // 让小组件和 App 内 3D 车模的车型/视角/车漆保持一致。
 //
 // 用法：node scripts/gen-widget-cars.js [--model c211] [--out DIR]
-//   默认输出到 CarWidget/car/<model>.png（每个车型一张固定白漆侧图）
+//   默认输出到 CarWidget/Assets.xcassets/<model>.imageset/<model>.png（appex 资源目录，每个车型一张固定白漆侧图）
 //   --model  只渲染一个车型（调试用）
 //   --out    输出到别的目录（调试用，不动仓库）
 //
@@ -26,7 +26,7 @@ const CARWEB = path.join(ROOT, 'iCar', 'CarWeb');
 const argv = process.argv.slice(2);
 const argOf = (name) => { const i = argv.indexOf(name); return i >= 0 ? argv[i + 1] : null; };
 const ONLY_MODEL = argOf('--model');
-const OUT = argOf('--out') || path.join(ROOT, 'CarWidget', 'car');
+const OUT = argOf('--out') || path.join(ROOT, 'CarWidget', 'Assets.xcassets');
 const RAW = fs.mkdtempSync(path.join(os.tmpdir(), 'ios-widget-cars-'));
 const PORT = 8139;
 const CDP_PORT = 9339;
@@ -90,7 +90,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 function cropAndWrite() {
   const py = String.raw`
 from PIL import Image
-import glob, os, sys
+import glob, json, os, sys
 src, out = sys.argv[1], sys.argv[2]
 files = sorted(glob.glob(os.path.join(src, '*.png')))
 if not files: raise SystemExit('no raw renders')
@@ -102,11 +102,21 @@ for f in files:
 pad = 8
 box = (max(0, box[0]-pad), max(0, box[1]-pad), box[2]+pad, box[3]+pad)
 os.makedirs(out, exist_ok=True)
+root_json = os.path.join(out, 'Contents.json')
+if not os.path.exists(root_json):
+    with open(root_json, 'w') as fh:
+        json.dump({'info': {'author': 'xcode', 'version': 1}}, fh)
 for f in files:
     name = os.path.basename(f)[:-4]
-    im = Image.open(f).crop(box)
-    if name.endswith('_white'):
-        im.save(os.path.join(out, name[:-6] + '.png'), 'PNG')
+    if not name.endswith('_white'):
+        continue
+    model = name[:-6]
+    iset = os.path.join(out, model + '.imageset')
+    os.makedirs(iset, exist_ok=True)
+    Image.open(f).crop(box).save(os.path.join(iset, model + '.png'), 'PNG')
+    with open(os.path.join(iset, 'Contents.json'), 'w') as fh:
+        json.dump({'images': [{'idiom': 'universal', 'filename': model + '.png', 'scale': '1x'}],
+                   'info': {'author': 'xcode', 'version': 1}}, fh)
 print('cropped: %d files, box=%s' % (len(files), box))
 `;
   const r = require('child_process').spawnSync('python3', ['-c', py, RAW, OUT], { stdio: 'inherit' });
