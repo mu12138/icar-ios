@@ -1,6 +1,6 @@
 # 交接：岁岁长安 · iOS 原生版（2026-12-15）
 
-> 文档版本：2026-12-17（对应 App **1.19 / 42**）
+> 文档版本：2026-12-17（对应 App **1.20 / 43**）
 > 新会话先读这篇，再读同目录 `AGENTS.md`。读完就能干活，不用问上下文。
 
 ---
@@ -15,7 +15,7 @@ iOS 客户端是个**原生外壳**：界面用安卓那套网页（`iCar/WebUI`
 
 | 项 | 值 |
 |---|---|
-| 版本 | **1.19 (42)**（`project.yml` 四个字段一起改，`release-ios.sh` 会自动改；CarWidget 也各有一份） |
+| 版本 | **1.20 (43)**（`project.yml` 四个字段一起改，`release-ios.sh` 会自动改；CarWidget 也各有一份） |
 | 最低系统 | **iOS 16.0**（`deploymentTarget.iOS`；所有后续版本都不许上调，出包后核 Info.plist） |
 | 仓库 | `https://github.com/mu12138/icar-ios`（main，**必须公开**，见 §7） |
 | 出包落点 | `/1000/AI/icar-mod/分享/`、夸克「iOS 测试版」（ipa）；zip 流程见 §5 |
@@ -61,6 +61,16 @@ iOS 客户端是个**原生外壳**：界面用安卓那套网页（`iCar/WebUI`
 - **v1.19 (42)**：修 `Native.widgetLook` 传旧值 —— `Native.kvSet` 是异步消息，紧接着 `Native.kvGet`
   可能读回旧值；`choosePaint` 改传 `p.k`，`chooseModel` 传所选 key（auto 用 seriesCode 现算），
   `notifyWidgetLook(model, paint)` 参数显式传。WebHashes 已回写。
+- **v1.20 (43)**：小组件长按编辑可手动选车模/车漆 —— iOS 17+ 用 `AppIntentConfiguration` +
+  `CarWidgetConfigIntent`（车型 `WidgetCarModelChoice` / 车漆 `WidgetCarPaintChoice`，含「跟随 App」），
+  `CarStatusIntentProvider`（`AppIntentTimelineProvider`）解析；kind 仍叫 `CarStatusWidget`，
+  iOS 16 走原 `StaticConfiguration` 的 `CarStatusWidget`；`CarWidgetBundle` 用
+  `WidgetBundleBuilder.buildBlock` 按 `#available(iOS 17)` 条件注册。小组件二次确认：
+  App 的 `icar.confirm` 开关镜像到 App Group（`CarGroup.setConfirmEnabled/confirmEnabled`），
+  iOS 17+ 按钮改 `WidgetCommandIntent`，开启时写 `CarGroup.setPendingConfirm` + reload，组件盖
+  `WidgetConfirmOverlay`（确认 `WidgetConfirmIntent` / 取消 `WidgetCancelIntent`，90 秒过期）；
+  `Native.widgetConfirm(on)` 在切换和页面加载时主动同步；`bindApp()` 页面加载也主动
+  `notifyWidgetLook(currentModelKey(), paintKey())`。WebHashes 已回写。
 
 ## 3. 目录
 
@@ -152,9 +162,14 @@ iOS 客户端是个**原生外壳**：界面用安卓那套网页（`iCar/WebUI`
   自己拉：快照超 2 分钟或没有快照时，用 `CarIntentEngine.refreshSnapshotQuiet()` 调 `/app2/api/car/data`
   （`saveQuiet` 只写不 reload，避免循环），15 分钟兜底；失败用缓存。**和官方 CarCore `CarService.refresh`
   一个思路。**
-- **按钮**：iOS 17+ `Button(intent: ControlCarIntent(command:))` 直接执行（不启动 App，`openAppWhenRun=false`）；
-  iOS 16 系统不支持小组件交互按钮，只显示图标。四格指令 = `CarGroup.defaultCommands`：解锁/锁车/空调/启动
-  （默认 `UnLockDoor/LockDoor/openAir/OpenEngine`，同安卓 `WidgetProvider.CMDS`）。
+- **配置（iOS 17+）**：长按车况小组件 → 编辑小组件 → 车型/车漆（`CarWidgetConfigIntent`，
+  `AppIntentConfiguration`，kind 仍是 `CarStatusWidget`；「跟随 App」时用 App Group 独立 key）。
+  `CarStatusIntentProvider` 的 entry model/paint 优先用配置里的值；iOS 16 是 `StaticConfiguration`。
+- **按钮**：iOS 17+ `Button(intent: WidgetCommandIntent(command:))` 执行（`openAppWhenRun=false`）。
+  开着「操作二次确认」时先在 App Group 记待确认指令并 reload，`WidgetConfirmOverlay` 盖一层
+  「确认 XXX？[取消][确认]」（`WidgetCancelIntent` / `WidgetConfirmIntent`，90 秒过期）；关掉就直接
+  `CarIntentEngine` 下发。iOS 16 系统不支持小组件交互按钮，只显示图标。四格指令 =
+  `CarGroup.defaultCommands`：解锁/锁车/空调/启动（默认 `UnLockDoor/LockDoor/openAir/OpenEngine`）。
 - **反馈**：不弹系统通知（官方小组件也不发；只有主 App 有 `UNUserNotificationCenter`）。执行成功/失败写入
   `CarGroup.recordAction` → 小组件顶部显示「已下发：解锁」45 秒（`CarStatusEntry.action` + 两张 timeline entry）。
 - **签名 / App Group 限制**：`CarGroup.available` 用

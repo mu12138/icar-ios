@@ -15,36 +15,46 @@ struct CarStatusEntry: TimelineEntry {
     var paint: String = "white"
     // 假透明壁纸裁切块（没有就是 nil，用玻璃背景）
     var bgData: Data? = nil
+    // 待确认的指令（小组件二次确认条）
+    var pending: String? = nil
 }
 
-struct CarStatusProvider: TimelineProvider {
-    /// 车模/车漆：独立 key 优先（App 换车漆/车模时写），没有就退回快照里的字段
-    private func appearance(_ snap: CarGroup.Snapshot?) -> (model: String, paint: String) {
-        CarGroup.widgetAppearance(fallback: (model: snap?.modelKey ?? "c211",
-                                             paint: snap?.paintKey ?? "white"))
-    }
+/// 车模/车漆解析：手动指定的优先（小组件编辑里选的），否则用 App Group 独立 key，再退回快照字段
+private func carLookAppearance(modelOverride: String? = nil, paintOverride: String? = nil,
+                               snap: CarGroup.Snapshot?) -> (model: String, paint: String) {
+    let base = CarGroup.widgetAppearance(fallback: (model: snap?.modelKey ?? "c211",
+                                                     paint: snap?.paintKey ?? "white"))
+    let m = modelOverride.flatMap { CarGroup.modelKeys.contains($0) ? $0 : nil } ?? base.model
+    let p = paintOverride.flatMap { CarGroup.paintKeys.contains($0) ? $0 : nil } ?? base.paint
+    return (m, p)
+}
 
-    func placeholder(in context: Context) -> CarStatusEntry {
-        var s = CarGroup.Snapshot()
-        s.carName = "逸动 PLUS"
-        s.locked = true
-        s.online = true
-        s.time = "12:30"
-        s.fuelPct = 62
-        s.liter = 31
-        s.range = 420
-        s.odo = 12345
-        s.modelKey = "c211"
-        s.paintKey = "white"
-        return CarStatusEntry(date: Date(), snap: s, available: true, model: "c211", paint: "white")
-    }
+private func carStatusPlaceholderEntry() -> CarStatusEntry {
+    var s = CarGroup.Snapshot()
+    s.carName = "逸动 PLUS"
+    s.locked = true
+    s.online = true
+    s.time = "12:30"
+    s.fuelPct = 62
+    s.liter = 31
+    s.range = 420
+    s.odo = 12345
+    s.modelKey = "c211"
+    s.paintKey = "white"
+    return CarStatusEntry(date: Date(), snap: s, available: true, model: "c211", paint: "white")
+}
+
+/// 静态配置（iOS 16；iOS 17+ 用下面的可配置版本）
+struct CarStatusProvider: TimelineProvider {
+    func placeholder(in context: Context) -> CarStatusEntry { carStatusPlaceholderEntry() }
 
     func getSnapshot(in context: Context, completion: @escaping (CarStatusEntry) -> Void) {
         let snap = CarGroup.load()
-        let ap = appearance(snap)
+        let ap = carLookAppearance(snap: snap)
         completion(CarStatusEntry(date: Date(), snap: snap, available: CarGroup.available,
                                   model: ap.model, paint: ap.paint,
-                                  bgData: CarGroup.widgetBackgroundData()))
+                                  bgData: CarGroup.widgetBackgroundData(),
+                                  pending: CarGroup.pendingConfirm()))
     }
 
     func getTimeline(in context: Context, completion: @escaping (Timeline<CarStatusEntry>) -> Void) {
@@ -57,21 +67,134 @@ struct CarStatusProvider: TimelineProvider {
                 if let fresh = try? await CarIntentEngine.refreshSnapshotQuiet() { snap = fresh }
             }
             // 拉完车况再解析车模/车漆，避免用刷新前的旧值
-            let ap = appearance(snap)
+            let ap = carLookAppearance(snap: snap)
             let bg = CarGroup.widgetBackgroundData()
             let action = CarGroup.lastAction()
+            let pending = CarGroup.pendingConfirm()
             let entry = CarStatusEntry(date: Date(), snap: snap, available: CarGroup.available,
-                                       action: action, model: ap.model, paint: ap.paint, bgData: bg)
+                                       action: action, model: ap.model, paint: ap.paint,
+                                       bgData: bg, pending: pending)
             var entries = [entry]
             if action != nil {
                 // 45 秒后把操作反馈条去掉（不用等人点开 App）
                 entries.append(CarStatusEntry(date: Date().addingTimeInterval(45), snap: snap,
                                               available: CarGroup.available, action: nil,
-                                              model: ap.model, paint: ap.paint, bgData: bg))
+                                              model: ap.model, paint: ap.paint, bgData: bg, pending: pending))
             }
-            let next = Date().addingTimeInterval(15 * 60)
-            completion(Timeline(entries: entries, policy: .after(next)))
+            if pending != nil {
+                // 90 秒没确认就当过期，把确认条收掉
+                entries.append(CarStatusEntry(date: Date().addingTimeInterval(90), snap: snap,
+                                              available: CarGroup.available, action: nil,
+                                              model: ap.model, paint: ap.paint, bgData: bg, pending: nil))
+            }
+            completion(Timeline(entries: entries, policy: .after(Date().addingTimeInterval(15 * 60))))
         }
+    }
+}
+
+// MARK: - 小组件编辑里手动选车模/车漆（iOS 17+；不选就跟随 App）
+
+@available(iOS 17.0, *)
+enum WidgetCarModelChoice: String, AppEnum {
+    case auto, c211, c236, c281, c281_p, c589, c589_p, cd569, s202, s203, s203_p, s311, s311_p, s311mca
+
+    static var typeDisplayRepresentation: TypeDisplayRepresentation = "车型"
+    static var caseDisplayRepresentations: [WidgetCarModelChoice: DisplayRepresentation] = [
+        .auto: "跟随 App", .c211: "C211", .c236: "C236", .c281: "C281", .c281_p: "C281 P",
+        .c589: "C589", .c589_p: "C589 P", .cd569: "CD569", .s202: "S202", .s203: "S203",
+        .s203_p: "S203 P", .s311: "S311", .s311_p: "S311 P", .s311mca: "S311MCA",
+    ]
+}
+
+@available(iOS 17.0, *)
+enum WidgetCarPaintChoice: String, AppEnum {
+    case auto, white, silver, grey, black, red, blue
+
+    static var typeDisplayRepresentation: TypeDisplayRepresentation = "车漆"
+    static var caseDisplayRepresentations: [WidgetCarPaintChoice: DisplayRepresentation] = [
+        .auto: "跟随 App", .white: "白", .silver: "银", .grey: "灰",
+        .black: "黑", .red: "红", .blue: "蓝",
+    ]
+}
+
+@available(iOS 17.0, *)
+struct CarWidgetConfigIntent: WidgetConfigurationIntent {
+    static var title: LocalizedStringResource = "车模与车漆"
+    static var description = IntentDescription("手动指定小组件显示的车模和车漆；选「跟随 App」用 App 里的设置")
+
+    @Parameter(title: "车型", default: .auto)
+    var model: WidgetCarModelChoice
+
+    @Parameter(title: "车漆", default: .auto)
+    var paint: WidgetCarPaintChoice
+
+    init() {}
+    init(model: WidgetCarModelChoice, paint: WidgetCarPaintChoice) {
+        self.model = model
+        self.paint = paint
+    }
+}
+
+@available(iOS 17.0, *)
+struct CarStatusIntentProvider: AppIntentTimelineProvider {
+    typealias Intent = CarWidgetConfigIntent
+    typealias Entry = CarStatusEntry
+
+    private func look(_ c: CarWidgetConfigIntent, _ snap: CarGroup.Snapshot?) -> (model: String, paint: String) {
+        carLookAppearance(modelOverride: c.model == .auto ? nil : c.model.rawValue,
+                          paintOverride: c.paint == .auto ? nil : c.paint.rawValue,
+                          snap: snap)
+    }
+
+    func placeholder(in context: Context) -> CarStatusEntry { carStatusPlaceholderEntry() }
+
+    func snapshot(for configuration: CarWidgetConfigIntent, in context: Context) async -> CarStatusEntry {
+        let snap = CarGroup.load()
+        let ap = look(configuration, snap)
+        return CarStatusEntry(date: Date(), snap: snap, available: CarGroup.available,
+                              model: ap.model, paint: ap.paint,
+                              bgData: CarGroup.widgetBackgroundData(),
+                              pending: CarGroup.pendingConfirm())
+    }
+
+    func timeline(for configuration: CarWidgetConfigIntent, in context: Context) async -> Timeline<CarStatusEntry> {
+        var snap = CarGroup.load()
+        let stale = snap == nil || (Date().timeIntervalSince1970 - (snap?.updated ?? 0) > 120)
+        if stale && CarIntentEngine.loggedIn() {
+            if let fresh = try? await CarIntentEngine.refreshSnapshotQuiet() { snap = fresh }
+        }
+        let ap = look(configuration, snap)
+        let bg = CarGroup.widgetBackgroundData()
+        let pending = CarGroup.pendingConfirm()
+        let action = CarGroup.lastAction()
+        let entry = CarStatusEntry(date: Date(), snap: snap, available: CarGroup.available,
+                                   action: action, model: ap.model, paint: ap.paint, bgData: bg, pending: pending)
+        var entries = [entry]
+        if action != nil {
+            entries.append(CarStatusEntry(date: Date().addingTimeInterval(45), snap: snap,
+                                          available: CarGroup.available, action: nil,
+                                          model: ap.model, paint: ap.paint, bgData: bg, pending: pending))
+        }
+        if pending != nil {
+            entries.append(CarStatusEntry(date: Date().addingTimeInterval(90), snap: snap,
+                                          available: CarGroup.available, action: nil,
+                                          model: ap.model, paint: ap.paint, bgData: bg, pending: nil))
+        }
+        return Timeline(entries: entries, policy: .after(Date().addingTimeInterval(15 * 60)))
+    }
+}
+
+@available(iOS 17.0, *)
+struct CarStatusWidgetConfigurable: Widget {
+    var body: some WidgetConfiguration {
+        AppIntentConfiguration(kind: "CarStatusWidget",
+                               intent: CarWidgetConfigIntent.self,
+                               provider: CarStatusIntentProvider()) { entry in
+            CarStatusEntryView(entry: entry)
+        }
+        .configurationDisplayName("车况")
+        .description("油量/续航/车锁 + 车模（长按编辑可手动选车型/车漆）+ 解锁/锁车/空调/启动")
+        .supportedFamilies([.systemMedium])
     }
 }
 
@@ -183,6 +306,11 @@ struct CarStatusEntryView: View {
                         .padding(.horizontal, 10).padding(.vertical, 4)
                         .background(Color.black.opacity(0.55), in: Capsule())
                         .padding(.top, 6)
+                }
+            }
+            .overlay {
+                if #available(iOS 17.0, *), let pending = entry.pending {
+                    WidgetConfirmOverlay(pending: pending)
                 }
             }
             .widgetSurface(bgData: entry.bgData)
@@ -311,8 +439,8 @@ struct CarStatusEntryView: View {
     @ViewBuilder
     private func slot(_ c: CarCommandOption) -> some View {
         if #available(iOS 17.0, *) {
-            // 直接执行，不启动 App（对齐官方 CarWidget 的 AppIntent 按钮）
-            Button(intent: ControlCarIntent(command: c)) {
+            // 直接执行/二次确认（WidgetCommandIntent：开着二次确认时先在组件里出 确认/取消）
+            Button(intent: WidgetCommandIntent(command: c)) {
                 slotLabel(c)
             }
             .buttonStyle(.plain)
@@ -387,12 +515,17 @@ struct CarQuickEntryView: View {
         }
         .widgetURL(CarURL.openApp())
         .widgetSurface()
+        .overlay {
+            if #available(iOS 17.0, *), let pending = entry.pending {
+                WidgetConfirmOverlay(pending: pending)
+            }
+        }
     }
 
     @ViewBuilder
     private func quickButton(_ c: CarCommandOption) -> some View {
         if #available(iOS 17.0, *) {
-            Button(intent: ControlCarIntent(command: c)) { label(c) }
+            Button(intent: WidgetCommandIntent(command: c)) { label(c) }
                 .buttonStyle(.plain)
         } else {
             label(c)
@@ -425,12 +558,56 @@ struct CarQuickEntryView: View {
     }
 }
 
+// MARK: - 小组件二次确认（iOS 17+，App 里「操作二次确认」开着时出现）
+
+@available(iOS 17.0, *)
+private struct WidgetConfirmOverlay: View {
+    let pending: String
+
+    var body: some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .fill(Color.black.opacity(0.62))
+            VStack(spacing: 8) {
+                Text("确认\(CarCommand.label(pending))？")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundColor(.white)
+                HStack(spacing: 10) {
+                    Button(intent: WidgetCancelIntent()) {
+                        Text("取消")
+                            .font(.system(size: 12, weight: .semibold))
+                            .foregroundColor(.white)
+                            .frame(width: 66, height: 30)
+                            .background(Color.white.opacity(0.18), in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    Button(intent: WidgetConfirmIntent()) {
+                        Text("确认")
+                            .font(.system(size: 12, weight: .semibold))
+                            .foregroundColor(.white)
+                            .frame(width: 66, height: 30)
+                            .background(Color(hex: "#3D7BFF"), in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+        }
+    }
+}
+
 // MARK: - 入口
 
 @main
 struct CarWidgetBundle: WidgetBundle {
     var body: some Widget {
-        CarStatusWidget()
-        CarQuickWidget()
+        widgets()
+    }
+
+    func widgets() -> some Widget {
+        if #available(iOS 17.0, *) {
+            return WidgetBundleBuilder.buildBlock(CarStatusWidgetConfigurable(), CarQuickWidget())
+        } else {
+            return WidgetBundleBuilder.buildBlock(CarStatusWidget(), CarQuickWidget())
+        }
     }
 }

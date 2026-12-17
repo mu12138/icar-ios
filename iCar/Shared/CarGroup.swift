@@ -188,6 +188,60 @@ enum CarGroup {
                 paintKeys.contains(p) ? p : fallback.paint)
     }
 
+    // MARK: 二次确认（小组件按钮：先记待确认指令，组件里出现 确认/取消）
+
+    private static let widgetConfirmKey = "icar.widgetConfirm"
+    private static let pendingCmdKey = "icar.widgetPendingCmd"
+    private static let pendingAtKey = "icar.widgetPendingAt"
+
+    /// App 里的「操作二次确认」开关（默认开），镜像到 App Group 给组件用
+    static func setConfirmEnabled(_ on: Bool) {
+        guard let d = defaults else { return }
+        d.set(on ? "1" : "0", forKey: widgetConfirmKey)
+        _ = d.synchronize()
+    }
+
+    static func confirmEnabled() -> Bool {
+        let d = defaults
+        _ = d?.synchronize()
+        return (d?.string(forKey: widgetConfirmKey) ?? "1") != "0"
+    }
+
+    static func setPendingConfirm(_ cmd: String) {
+        guard let d = defaults else { return }
+        d.set(cmd, forKey: pendingCmdKey)
+        d.set(Date().timeIntervalSince1970, forKey: pendingAtKey)
+        _ = d.synchronize()
+    }
+
+    static func pendingConfirm(within sec: TimeInterval = 90) -> String? {
+        let d = defaults
+        _ = d?.synchronize()
+        guard let d = d, let cmd = d.string(forKey: pendingCmdKey), !cmd.isEmpty else { return nil }
+        let at = (d.object(forKey: pendingAtKey) as? Double) ?? 0
+        return Date().timeIntervalSince1970 - at <= sec ? cmd : nil
+    }
+
+    /// 取出并清掉待确认指令（超过 90 秒算过期）
+    static func takePendingConfirm() -> String? {
+        guard let d = defaults else { return nil }
+        _ = d.synchronize()
+        let cmd = d.string(forKey: pendingCmdKey) ?? ""
+        let at = (d.object(forKey: pendingAtKey) as? Double) ?? 0
+        d.removeObject(forKey: pendingCmdKey)
+        d.removeObject(forKey: pendingAtKey)
+        _ = d.synchronize()
+        guard !cmd.isEmpty, Date().timeIntervalSince1970 - at <= 90 else { return nil }
+        return cmd
+    }
+
+    static func clearPendingConfirm() {
+        guard let d = defaults else { return }
+        d.removeObject(forKey: pendingCmdKey)
+        d.removeObject(forKey: pendingAtKey)
+        _ = d.synchronize()
+    }
+
     // MARK: 操作反馈（小组件里显示「已下发 解锁」之类，官方叫 ActionFeedbackBanner）
     private static let lastActionAtKey = "icar.lastActionAt"
     private static let lastActionTextKey = "icar.lastActionText"

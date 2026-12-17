@@ -424,6 +424,9 @@ function toggleSetting(row) {
   const k = row.dataset.k;
   const next = !rowOn(row);
   store.set('icar.' + k, next ? '1' : '0');
+  if (k === 'confirm' && hasNative) {
+    try { if (typeof Native.widgetConfirm === 'function') Native.widgetConfirm(next); } catch (e) {}
+  }
   paintSwitches();
   applyVisibility();
   // 刚打开的功能，顺手把数据拉一次
@@ -2659,6 +2662,9 @@ function bindApp() {
   });
   $('model-x').addEventListener('click', () => $('model-sheet').classList.remove('show'));
   bindWidgetBg();
+  // 页面加载后主动把当前车模/车漆 + 二次确认开关推给原生（不依赖 kvSet 消息是否送达）
+  try { notifyWidgetLook(currentModelKey(), paintKey()); } catch (e) {}
+  try { if (hasNative && typeof Native.widgetConfirm === 'function') Native.widgetConfirm(needConfirm()); } catch (e) {}
   $('card-loc').addEventListener('click', () => {
     const t = $('loc-sub').textContent.split(' · ')[0].split(', ');
     if (t.length === 2) api.openMap(parseFloat(t[0]), parseFloat(t[1]));

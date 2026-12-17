@@ -19,6 +19,17 @@ SwiftUI 写的车控 App，界面用 iOS 原生毛玻璃材质（`.ultraThinMate
 
 ## 更新记录
 
+### v1.20 (43)
+- **小组件可手动选车模/车漆（iOS 17+）**：长按「车况」小组件 → 编辑小组件 → 多出「车型」「车漆」
+  两个选项（跟随 App / 具体车型 / 六种颜色）。配置由系统通过 `AppIntentConfiguration` 传给组件，
+  不依赖 App→App Group 同步，选了就一定显示所选外观。iOS 16 保持原来的静态小组件。
+- **小组件二次确认**：App 里「操作二次确认」开关镜像到 App Group（默认开）；iOS 17+ 小组件按钮
+  改用 `WidgetCommandIntent`——开关开着时先不执行，组件里盖一层「确认 XXX？ [取消] [确认]」，
+  点确认才真正下发、点取消清掉，90 秒不确认自动过期；开关关掉则和以前一样直接执行。
+  `Native.widgetConfirm(on)` 在切换开关/页面加载时主动同步，不依赖 kvSet 送达。
+- **页面加载时主动同步外观**：`bindApp()` 里调用 `notifyWidgetLook(currentModelKey(), paintKey())`，
+  把当前车模/车漆直接推给原生写 App Group，不再只靠点击事件和 kvSet 消息。
+
 ### v1.19 (42)
 - **修网页→原生同步车模/车漆时的旧值问题**：`choosePaint` 直接传新选的 `p.k`、`chooseModel`
   直接传选的车型 key（自动识别时用 `detectModelKey(api.state().seriesCode)` 算好），不再在

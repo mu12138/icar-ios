@@ -81,6 +81,7 @@ final class NativeBridge: NSObject {
         widgetLook: function (model, paint) { send('widgetLook', [model, paint]); },
         setWidgetBg: function (dataUrl) { send('setWidgetBg', [dataUrl]); },
         clearWidgetBg: function () { send('clearWidgetBg', []); },
+        widgetConfirm: function (on) { send('widgetConfirm', [on ? '1' : '0']); },
         version:  function () { return call('version'); },
         pinCode:  function () { return call('pinCode'); },
         setPinCode: function (v) { send('setPinCode', [v]); },
@@ -184,6 +185,14 @@ final class NativeBridge: NSObject {
             kvSet(k, v)
             // 网页里换车漆 / 车模后立刻同步给小组件，不用等下一次车况刷新
             if k == "icar.paint" || k == "icar.carModel" { syncWidgetAppearance() }
+            // 二次确认开关镜像给小组件（默认开）
+            if k == "icar.confirm" { CarGroup.setConfirmEnabled(v != "0") }
+            return
+        case "widgetConfirm":
+            // 网页「操作二次确认」开关直接传进来（不依赖 kv 落盘）
+            let on = args.first as? String ?? "1"
+            CarGroup.setConfirmEnabled(on != "0")
+            DebugLog.shared.add("小组件二次确认=\(on != "0" ? "1" : "0")")
             return
         case "widgetLook":
             // 网页换车漆/车模时直接把最终值传过来（不依赖 kv 落盘/读回，少一层时序问题）
@@ -451,6 +460,7 @@ final class NativeBridge: NSObject {
     @MainActor
     func syncWidgetAppearanceFromStore() {
         syncWidgetAppearance()
+        CarGroup.setConfirmEnabled(kvValue("icar.confirm") != "0")
     }
 
     private func statusPayload(_ d: [String: Any]) -> [String: Any] {

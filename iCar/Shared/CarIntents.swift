@@ -1,5 +1,6 @@
 import AppIntents
 import Foundation
+import WidgetKit
 
 // MARK: - 指令枚举（快捷指令里可选，Shortcuts 会列出来）
 
@@ -155,6 +156,65 @@ struct CarStatusIntent: AppIntent {
         let s = try await CarIntentEngine.refreshSnapshot()
         let txt = "\(s.carName.isEmpty ? "车辆" : s.carName)：\(s.locked ? "已锁车" : "未锁车")，油量 \(s.fuelPct)%，续航 \(s.range) 公里，空调\(s.acOn ? "开启" : "关闭")，数据时间 \(s.time)"
         return .result(value: txt, dialog: "\(txt)")
+    }
+}
+
+// MARK: - 小组件按钮（二次确认：先记待确认指令，组件里出现 确认/取消）
+
+/// 小组件底部的指令按钮走这个：App 里开着「操作二次确认」时先不执行，只在 App Group 记下待确认指令
+/// 并刷新组件（组件显示确认条），等用户点「确认」再下发；关掉二次确认就直接执行。
+struct WidgetCommandIntent: AppIntent {
+    static var title: LocalizedStringResource = "小组件控车"
+    static var description = IntentDescription("小组件上的控车按钮；开启二次确认时会先在小组件里确认")
+    static var openAppWhenRun: Bool = false
+
+    @Parameter(title: "指令")
+    var command: CarCommandOption
+
+    init() {}
+    init(command: CarCommandOption) { self.command = command }
+
+    func perform() async throws -> some IntentResult {
+        if CarGroup.confirmEnabled() {
+            CarGroup.setPendingConfirm(command.rawValue)
+            WidgetCenter.shared.reloadAllTimelines()
+            return .result()
+        }
+        _ = try await runCommand(command.rawValue, temperature: 24)
+        return .result()
+    }
+}
+
+/// 小组件确认条上的「确认」：取出待确认指令并真正执行
+struct WidgetConfirmIntent: AppIntent {
+    static var title: LocalizedStringResource = "确认小组件指令"
+    static var openAppWhenRun: Bool = false
+
+    init() {}
+
+    func perform() async throws -> some IntentResult {
+        if let cmd = CarGroup.takePendingConfirm() {
+            _ = try await runCommand(cmd, temperature: 24)
+        }
+        WidgetCenter.shared.reloadAllTimelines()
+        return .result()
+    }
+}
+
+/// 小组件确认条上的「取消」：清掉待确认指令
+struct WidgetCancelIntent: AppIntent {
+    static var title: LocalizedStringResource = "取消小组件指令"
+    static var openAppWhenRun: Bool = false
+
+    init() {}
+
+    func perform() async throws -> some IntentResult {
+        if let cmd = CarGroup.pendingConfirm() {
+            CarGroup.recordAction("已取消：\(CarCommand.label(cmd))")
+        }
+        CarGroup.clearPendingConfirm()
+        WidgetCenter.shared.reloadAllTimelines()
+        return .result()
     }
 }
 
