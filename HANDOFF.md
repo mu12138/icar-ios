@@ -1,6 +1,6 @@
 # 交接：岁岁长安 · iOS 原生版（2026-12-15）
 
-> 文档版本：2026-12-17（对应 App **1.29 / 52**）
+> 文档版本：2026-12-17（对应 App **1.30 / 53**）
 > 新会话先读这篇，再读同目录 `AGENTS.md`。读完就能干活，不用问上下文。
 
 ---
@@ -15,7 +15,7 @@ iOS 客户端是个**原生外壳**：界面用安卓那套网页（`iCar/WebUI`
 
 | 项 | 值 |
 |---|---|
-| 版本 | **1.29 (52)**（`project.yml` 四个字段一起改，`release-ios.sh` 会自动改；CarWidget 也各有一份） |
+| 版本 | **1.30 (53)**（`project.yml` 四个字段一起改，`release-ios.sh` 会自动改；CarWidget 也各有一份） |
 | 最低系统 | **iOS 16.0**（`deploymentTarget.iOS`；所有后续版本都不许上调，出包后核 Info.plist） |
 | 仓库 | `https://github.com/mu12138/icar-ios`（main，**必须公开**，见 §7） |
 | 出包落点 | `/1000/AI/icar-mod/分享/`、夸克「iOS 测试版」（ipa）；zip 流程见 §5 |
@@ -123,6 +123,12 @@ iOS 客户端是个**原生外壳**：界面用安卓那套网页（`iCar/WebUI`
   `Native.widgetPaint`；`gen-widget-cars.js` 恢复 13×6 生成并把 78 组合 + 13 `<model>` 兜底写进
   `CarWidget/Assets.xcassets`（91 imageset）；widget `carImage(model,paint)` 取 `<model>_<paint>`；
   角标 `k<车型>_<车漆>`。真机确认 v1.28 车模 Keychain 通道生效（角标 kc281_p）。
+- **v1.30 (53)**：删掉小组件诊断角标（`debugTag`/`widgetDebugTag`）；新增「小组件按钮二次确认」独立开关
+  （`icar.widgetConfirm` → Keychain `widgetConfirm`，`NativeBridge` kvSet/foreground 与 JS toggle/boot 同步；
+  App「操作二次确认」`icar.confirm` 只管 App 内）；小组件背景三选一 `gray/color/white`
+  （Keychain `widgetBackdrop` + Settings.backdrop，`Native.widgetBackdrop/Get`；`WidgetBackdrop/style`
+  + `WidgetColorBackdrop` 旧四色光晕 + `WidgetWhiteBackdrop` + 白色深色文字调色板；车况/快捷都生效）；
+  透明截图 UI（`bindWidgetBg`/wbg sheet）删除。
 
 ## 3. 目录
 

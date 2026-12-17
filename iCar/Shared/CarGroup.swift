@@ -45,12 +45,16 @@ enum CarGroup {
         var widgetConfirm: Bool = true
         /// 车漆 key（white/silver/grey/black/red/blue；nil=还没写过）
         var carPaint: String? = nil
+        /// 小组件背景：gray / color / white（nil=还没写过）
+        var backdrop: String? = nil
 
         init() {}
-        init(carModelStyle: String = "", widgetConfirm: Bool = true, carPaint: String? = nil) {
+        init(carModelStyle: String = "", widgetConfirm: Bool = true, carPaint: String? = nil,
+             backdrop: String? = nil) {
             self.carModelStyle = carModelStyle
             self.widgetConfirm = widgetConfirm
             self.carPaint = carPaint
+            self.backdrop = backdrop
         }
     }
 
@@ -91,19 +95,6 @@ enum CarGroup {
         if modelKeys.contains(s.carModelStyle) { return s.carModelStyle }
         if let k = snapshot?.modelKey, modelKeys.contains(k) { return k }
         return "c211"
-    }
-
-    /// 诊断用：当前共享状态（g=App Group、p=纯文本车系、s=快照车系、k=Keychain 车系）
-    static func widgetDebugTag() -> String {
-        let g = available ? "g1" : "g0"
-        var p = "-"
-        if let d = readSharedFile(carModelFileName),
-           let t = String(data: d, encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines),
-           !t.isEmpty { p = t }
-        let s = load()?.modelKey ?? "-"
-        let km = Store.get("widgetCarModel") ?? "-"
-        let kp = Store.get("widgetCarPaint") ?? "-"
-        return "\(g) p\(p) s\(s) k\(km.isEmpty ? "-" : km)_\(kp.isEmpty ? "-" : kp)"
     }
 
     /// App 换车系/车模时把当前车系 key 写进 Keychain + 纯文本文件 + 共享设置；变了才刷新
@@ -148,6 +139,35 @@ enum CarGroup {
         var changed = kcOld != p
         if s.carPaint != p {
             s.carPaint = p
+            if saveSettings(s) { changed = true }
+        }
+        return changed
+    }
+
+    // MARK: 小组件背景（灰色/彩色/白色；Keychain 优先，没有 App Group 也能跨进程）
+
+    static let backdropKeys = ["gray", "color", "white"]
+
+    static func resolveBackdrop(_ saved: String) -> String {
+        let v = saved.trimmingCharacters(in: .whitespaces).lowercased()
+        return backdropKeys.contains(v) ? v : "gray"
+    }
+
+    static func backdropStyle() -> String {
+        if let v = Store.get("widgetBackdrop"), backdropKeys.contains(v) { return v }
+        if let v = loadSettings().backdrop, backdropKeys.contains(v) { return v }
+        return "gray"
+    }
+
+    @discardableResult
+    static func setBackdrop(_ style: String) -> Bool {
+        let v = resolveBackdrop(style)
+        let kcOld = Store.get("widgetBackdrop") ?? ""
+        if kcOld != v { Store.set(v, for: "widgetBackdrop") }
+        var s = loadSettings()
+        var changed = kcOld != v
+        if s.backdrop != v {
+            s.backdrop = v
             if saveSettings(s) { changed = true }
         }
         return changed

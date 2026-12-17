@@ -19,6 +19,16 @@ SwiftUI 写的车控 App，界面用 iOS 原生毛玻璃材质（`.ultraThinMate
 
 ## 更新记录
 
+### v1.30 (53)
+- **删掉小组件车模右下角的诊断小字**（`debugTag` 字段与 `CarGroup.widgetDebugTag()` 一并移除）。
+- **新增「小组件按钮二次确认」开关**：设置 → 操作与反馈 → 小组件按钮二次确认（默认开）；
+  独立存储 `icar.widgetConfirm`，走 Keychain `widgetConfirm` 给小组件；App 的「操作二次确认」只管 App 内操作。
+  打开时点小组件按钮先出「确认 XXX？[取消][确认]」，确认后才执行；关闭则直接执行。
+- **小组件背景改成 3 选 1**（设置 → 外观与首页 → 小组件背景）：灰色（现用深灰蓝玻璃）、
+  彩色（v1.13 旧版深蓝 + 四色光晕）、白色（白底 + 深色文字/图标，车图带阴影）；
+  存 Keychain `widgetBackdrop`（同时写 App Group 设置），小组件自动读取；车况与快捷控车都生效。
+  透明截图背景入口删除（需要 App Group，当前签名用不了）。
+
 ### v1.29 (52)
 - **恢复小组件车漆同步（全自动跟随 App，无设置界面）**：
   - 车漆走 Keychain `widgetCarPaint`（无 App Group 也能跨进程）+ 共享设置 `carPaint`；

@@ -80,6 +80,8 @@ final class NativeBridge: NSObject {
         kvSet:    function (k, v) { send('kvSet', [k, v]); },
         widgetModel: function (model) { send('widgetModel', [model]); },
         widgetPaint: function (paint) { send('widgetPaint', [paint]); },
+        widgetBackdrop: function (style) { send('widgetBackdrop', [style]); },
+        widgetBackdropGet: function () { return call('widgetBackdropGet'); },
         setWidgetBg: function (dataUrl) { send('setWidgetBg', [dataUrl]); },
         clearWidgetBg: function () { send('clearWidgetBg', []); },
         widgetConfirm: function (on) { send('widgetConfirm', [on ? '1' : '0']); },
@@ -134,6 +136,7 @@ final class NativeBridge: NSObject {
             let k = args.first as? String ?? ""
             return kvValue(k)
         case "version": return versionString()
+        case "widgetBackdropGet": return CarGroup.backdropStyle()
         case "pinCode": return Store.get("pinCode") ?? ""
         case "acDiag": return lastAcLog
         case "accepted": return gate.bool(forKey: "ok") ? "true" : "false"
@@ -185,7 +188,7 @@ final class NativeBridge: NSObject {
             }
             kvSet(k, v)
             // 二次确认开关镜像给小组件（默认开）
-            if k == "icar.confirm" { CarGroup.setConfirmEnabled(v != "0") }
+            if k == "icar.widgetConfirm" { CarGroup.setConfirmEnabled(v != "0") }
             return
         case "widgetConfirm":
             // 网页「操作二次确认」开关直接传进来（不依赖 kv 落盘）
@@ -201,6 +204,11 @@ final class NativeBridge: NSObject {
             // 网页换车漆后，把车漆 key 写进 Keychain（签名没 App Group 也能到小组件）
             let p = CarGroup.resolvePaint(args.first as? String ?? "")
             if CarGroup.setCarPaint(p) { toastJS("已同步小组件车漆 \(p)") }
+            return
+        case "widgetBackdrop":
+            // 小组件背景：gray / color / white
+            let style = CarGroup.resolveBackdrop(args.first as? String ?? "gray")
+            if CarGroup.setBackdrop(style) { toastJS("小组件背景已切换") }
             return
         case "setWidgetBg":
             // 网页裁好的空白桌面截图区域（data:image/jpeg;base64,...），存 App Group 当小组件背景
@@ -472,7 +480,7 @@ final class NativeBridge: NSObject {
     /// App 回前台时兜底再同步一次（确认开关 + 车系）
     @MainActor
     func syncWidgetAppearanceFromStore() {
-        CarGroup.setConfirmEnabled(kvValue("icar.confirm") != "0")
+        CarGroup.setConfirmEnabled(kvValue("icar.widgetConfirm") != "0")
         let saved = kvValue("icar.carModel")
         if !saved.isEmpty { updateSnapshotModel(saved) }
         let paint = CarGroup.resolvePaint(kvValue("icar.paint"))
