@@ -51,6 +51,7 @@ struct CarStatusProvider: TimelineProvider {
     func getSnapshot(in context: Context, completion: @escaping (CarStatusEntry) -> Void) {
         let snap = CarGroup.load()
         let ap = carLookAppearance(snap: snap)
+        CarGroup.recordWidgetSeen(model: ap.model, paint: ap.paint)
         completion(CarStatusEntry(date: Date(), snap: snap, available: CarGroup.available,
                                   model: ap.model, paint: ap.paint,
                                   bgData: CarGroup.widgetBackgroundData(),
@@ -68,6 +69,7 @@ struct CarStatusProvider: TimelineProvider {
             }
             // 拉完车况再解析车模/车漆，避免用刷新前的旧值
             let ap = carLookAppearance(snap: snap)
+            CarGroup.recordWidgetSeen(model: ap.model, paint: ap.paint)
             let bg = CarGroup.widgetBackgroundData()
             let action = CarGroup.lastAction()
             let pending = CarGroup.pendingConfirm()

@@ -19,6 +19,47 @@ enum CarGroup {
         return UserDefaults(suiteName: id)
     }
 
+    // 跨进程共享的次级存储（对照官方 CarCore）：官方把快照/设置同时写 UserDefaults 和
+    // App Group 容器里的 .bin 文件，小组件读文件优先。组件进程里的 UserDefaults 可能缓存旧值，
+    // 文件是跨进程最稳的通道，我们所有小组件状态都按「文件优先 + UserDefaults 兜底」处理。
+    private static func sharedFile(_ name: String) -> URL? {
+        containerURL?.appendingPathComponent(name)
+    }
+
+    private static func writeSharedFile(_ name: String, _ data: Data) {
+        guard let u = sharedFile(name) else { return }
+        try? data.write(to: u, options: .atomic)
+    }
+
+    private static func readSharedFile(_ name: String) -> Data? {
+        guard let u = sharedFile(name), let d = try? Data(contentsOf: u), !d.isEmpty else { return nil }
+        return d
+    }
+
+    private static func removeSharedFile(_ name: String) {
+        if let u = sharedFile(name) { try? FileManager.default.removeItem(at: u) }
+    }
+
+    /// 车模/车漆/手动模式/二次确认开关，统一放一个 JSON 文件
+    private struct LookState: Codable {
+        var model: String?
+        var paint: String?
+        var manual: Bool?
+        var confirm: Bool?
+    }
+    private static let lookFileName = "widget-look.json"
+
+    private static func loadLookFile() -> LookState? {
+        guard let d = readSharedFile(lookFileName) else { return nil }
+        return try? JSONDecoder().decode(LookState.self, from: d)
+    }
+
+    private static func updateLookFile(_ body: (inout LookState) -> Void) {
+        var s = loadLookFile() ?? LookState()
+        body(&s)
+        if let d = try? JSONEncoder().encode(s) { writeSharedFile(lookFileName, d) }
+    }
+
     private static let snapshotKey = "icar.statusSnapshot"
     private static let commandsKey = "icar.widgetCommands"
     private static let nameKey = "icar.widgetCarName"
@@ -126,9 +167,12 @@ enum CarGroup {
     }
 
     /// 只写不刷新时间线（小组件自己的 TimelineProvider 里拉完车况用，避免 reload 循环）
+    private static let snapshotFileName = "widget-snapshot.json"
+
     static func saveQuiet(_ s: Snapshot) {
         guard let d = defaults else { return }
         if let data = try? JSONEncoder().encode(s) {
+            writeSharedFile(snapshotFileName, data)   // 小组件优先读文件
             d.set(data, forKey: snapshotKey)
             _ = d.synchronize()   // 写盘后再 reload，别让组件进程读到旧值
         }
@@ -140,8 +184,10 @@ enum CarGroup {
     @discardableResult
     static func setWidgetAppearance(model: String, paint: String, reload: Bool = true) -> Bool {
         guard let d = defaults else { return false }
-        let changed = d.string(forKey: widgetModelKey) != model || d.string(forKey: widgetPaintKey) != paint
+        let prev = widgetAppearance(fallback: (model: "", paint: ""))
+        let changed = prev.model != model || prev.paint != paint
         if changed {
+            updateLookFile { $0.model = model; $0.paint = paint }
             d.set(model, forKey: widgetModelKey)
             d.set(paint, forKey: widgetPaintKey)
             _ = d.synchronize()   // 先落盘再 reload，避免刷新请求和写入赛跑
@@ -156,11 +202,13 @@ enum CarGroup {
 
     static func setWidgetManual(_ on: Bool) {
         guard let d = defaults else { return }
+        updateLookFile { $0.manual = on }
         d.set(on ? "1" : "0", forKey: widgetManualKey)
         _ = d.synchronize()
     }
 
     static func widgetManualEnabled() -> Bool {
+        if let m = loadLookFile()?.manual { return m }
         let d = defaults
         _ = d?.synchronize()
         return (d?.string(forKey: widgetManualKey) ?? "0") == "1"
@@ -196,10 +244,11 @@ enum CarGroup {
 
     /// 小组件渲染时取车型/车漆：优先独立 key；升级后还没写过就退回快照里的值
     static func widgetAppearance(fallback: (model: String, paint: String)) -> (model: String, paint: String) {
+        let f = loadLookFile()
         let d = defaults
         _ = d?.synchronize()
-        let m = d?.string(forKey: widgetModelKey) ?? fallback.model
-        let p = d?.string(forKey: widgetPaintKey) ?? fallback.paint
+        let m = f?.model ?? d?.string(forKey: widgetModelKey) ?? fallback.model
+        let p = f?.paint ?? d?.string(forKey: widgetPaintKey) ?? fallback.paint
         return (modelKeys.contains(m) ? m : fallback.model,
                 paintKeys.contains(p) ? p : fallback.paint)
     }
@@ -213,24 +262,37 @@ enum CarGroup {
     /// App 里的「操作二次确认」开关（默认开），镜像到 App Group 给组件用
     static func setConfirmEnabled(_ on: Bool) {
         guard let d = defaults else { return }
+        updateLookFile { $0.confirm = on }
         d.set(on ? "1" : "0", forKey: widgetConfirmKey)
         _ = d.synchronize()
     }
 
     static func confirmEnabled() -> Bool {
+        if let c = loadLookFile()?.confirm { return c }
         let d = defaults
         _ = d?.synchronize()
         return (d?.string(forKey: widgetConfirmKey) ?? "1") != "0"
     }
 
+    private struct PendingState: Codable { var cmd: String; var at: Double }
+    private static let pendingFileName = "widget-pending.json"
+
     static func setPendingConfirm(_ cmd: String) {
         guard let d = defaults else { return }
+        let at = Date().timeIntervalSince1970
+        if let data = try? JSONEncoder().encode(PendingState(cmd: cmd, at: at)) {
+            writeSharedFile(pendingFileName, data)
+        }
         d.set(cmd, forKey: pendingCmdKey)
-        d.set(Date().timeIntervalSince1970, forKey: pendingAtKey)
+        d.set(at, forKey: pendingAtKey)
         _ = d.synchronize()
     }
 
     static func pendingConfirm(within sec: TimeInterval = 90) -> String? {
+        if let data = readSharedFile(pendingFileName),
+           let st = try? JSONDecoder().decode(PendingState.self, from: data), !st.cmd.isEmpty {
+            return Date().timeIntervalSince1970 - st.at <= sec ? st.cmd : nil
+        }
         let d = defaults
         _ = d?.synchronize()
         guard let d = d, let cmd = d.string(forKey: pendingCmdKey), !cmd.isEmpty else { return nil }
@@ -240,36 +302,77 @@ enum CarGroup {
 
     /// 取出并清掉待确认指令（超过 90 秒算过期）
     static func takePendingConfirm() -> String? {
-        guard let d = defaults else { return nil }
-        _ = d.synchronize()
-        let cmd = d.string(forKey: pendingCmdKey) ?? ""
-        let at = (d.object(forKey: pendingAtKey) as? Double) ?? 0
-        d.removeObject(forKey: pendingCmdKey)
-        d.removeObject(forKey: pendingAtKey)
-        _ = d.synchronize()
+        var cmd = ""
+        var at = 0.0
+        if let data = readSharedFile(pendingFileName),
+           let st = try? JSONDecoder().decode(PendingState.self, from: data) {
+            cmd = st.cmd; at = st.at
+        }
+        removeSharedFile(pendingFileName)
+        if let d = defaults {
+            _ = d.synchronize()
+            if cmd.isEmpty {
+                cmd = d.string(forKey: pendingCmdKey) ?? ""
+                at = (d.object(forKey: pendingAtKey) as? Double) ?? 0
+            }
+            d.removeObject(forKey: pendingCmdKey)
+            d.removeObject(forKey: pendingAtKey)
+            _ = d.synchronize()
+        }
         guard !cmd.isEmpty, Date().timeIntervalSince1970 - at <= 90 else { return nil }
         return cmd
     }
 
     static func clearPendingConfirm() {
+        removeSharedFile(pendingFileName)
         guard let d = defaults else { return }
         d.removeObject(forKey: pendingCmdKey)
         d.removeObject(forKey: pendingAtKey)
         _ = d.synchronize()
+    }
+
+    // MARK: 小组件读取回执（诊断用：组件刷新时把解析到的车模/车漆写回来，App 界面能看到）
+
+    private struct SeenState: Codable { var model: String; var paint: String; var at: Double }
+    private static let seenFileName = "widget-seen.json"
+
+    static func recordWidgetSeen(model: String, paint: String) {
+        guard available else { return }
+        let st = SeenState(model: model, paint: paint, at: Date().timeIntervalSince1970)
+        if let data = try? JSONEncoder().encode(st) { writeSharedFile(seenFileName, data) }
+    }
+
+    static func widgetSeen() -> (model: String, paint: String, at: Double)? {
+        guard let data = readSharedFile(seenFileName),
+              let st = try? JSONDecoder().decode(SeenState.self, from: data) else { return nil }
+        return (st.model, st.paint, st.at)
     }
 
     // MARK: 操作反馈（小组件里显示「已下发 解锁」之类，官方叫 ActionFeedbackBanner）
     private static let lastActionAtKey = "icar.lastActionAt"
     private static let lastActionTextKey = "icar.lastActionText"
 
+    private struct ActionState: Codable { var text: String; var at: Double }
+    private static let actionFileName = "widget-action.json"
+
     static func recordAction(_ text: String) {
         guard let d = defaults else { return }
+        let at = Date().timeIntervalSince1970
+        if let data = try? JSONEncoder().encode(ActionState(text: text, at: at)) {
+            writeSharedFile(actionFileName, data)
+        }
         d.set(text, forKey: lastActionTextKey)
-        d.set(Date().timeIntervalSince1970, forKey: lastActionAtKey)
+        d.set(at, forKey: lastActionAtKey)
+        _ = d.synchronize()
         WidgetCenter.shared.reloadAllTimelines()
     }
 
     static func lastAction(within sec: TimeInterval = 45) -> String? {
+        if let data = readSharedFile(actionFileName),
+           let st = try? JSONDecoder().decode(ActionState.self, from: data) {
+            guard !st.text.isEmpty, Date().timeIntervalSince1970 - st.at <= sec else { return nil }
+            return st.text
+        }
         guard let d = defaults,
               let at = d.object(forKey: lastActionAtKey) as? Double,
               Date().timeIntervalSince1970 - at <= sec else { return nil }
@@ -278,6 +381,8 @@ enum CarGroup {
     }
 
     static func load() -> Snapshot? {
+        if let data = readSharedFile(snapshotFileName),
+           let s = try? JSONDecoder().decode(Snapshot.self, from: data) { return s }
         guard let d = defaults else { return nil }
         _ = d.synchronize()
         guard let data = d.data(forKey: snapshotKey) else { return nil }

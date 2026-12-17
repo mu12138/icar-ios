@@ -1,6 +1,6 @@
 # 交接：岁岁长安 · iOS 原生版（2026-12-15）
 
-> 文档版本：2026-12-17（对应 App **1.22 / 45**）
+> 文档版本：2026-12-17（对应 App **1.23 / 46**）
 > 新会话先读这篇，再读同目录 `AGENTS.md`。读完就能干活，不用问上下文。
 
 ---
@@ -15,7 +15,7 @@ iOS 客户端是个**原生外壳**：界面用安卓那套网页（`iCar/WebUI`
 
 | 项 | 值 |
 |---|---|
-| 版本 | **1.22 (45)**（`project.yml` 四个字段一起改，`release-ios.sh` 会自动改；CarWidget 也各有一份） |
+| 版本 | **1.23 (46)**（`project.yml` 四个字段一起改，`release-ios.sh` 会自动改；CarWidget 也各有一份） |
 | 最低系统 | **iOS 16.0**（`deploymentTarget.iOS`；所有后续版本都不许上调，出包后核 Info.plist） |
 | 仓库 | `https://github.com/mu12138/icar-ios`（main，**必须公开**，见 §7） |
 | 出包落点 | `/1000/AI/icar-mod/分享/`、夸克「iOS 测试版」（ipa）；zip 流程见 §5 |
@@ -83,6 +83,14 @@ iOS 客户端是个**原生外壳**：界面用安卓那套网页（`iCar/WebUI`
   （ok / no-app-group），界面底部显示「已写入」或「当前签名没有 App Group」；新增同步桥
   `Native.widgetGroup()`；`applyWidgetAppearance` 在 CarGroup 不可用时也写 bridge.log
   「小组件外观 xxx 写入失败：App Group 不可用」。
+- **v1.23 (46)**：对照官方长安控车 1.11.8（`work/ios-unpack-changan-1.11.8/`、
+  `docs/长安控车-小组件实现分析.md`）——官方组件车图是 Assets.car 里固定侧视图（`CarModelStyle`：
+  yidong/yidong_white/yidong3/cs75_20/cs75_black/cs75plus/univ/univ_k + car_top_*），不跟 App 3D 车模/车漆，
+  按钮无二次确认；官方共享是 UserDefaults + App Group 容器 `.bin` 文件双份，小组件读文件。
+  我们照做文件优先：`CarGroup` 新增 `widget-look.json`（model/paint/manual/confirm）、`widget-snapshot.json`、
+  `widget-pending.json`、`widget-action.json`，读文件优先、UserDefaults 兜底。新增 `widget-seen.json`
+  读取回执（CarStatusProvider snapshot/timeline 里 `CarGroup.recordWidgetSeen`），`Native.widgetDiag()`，
+  外观面板显示「小组件上次读取 xxx（HH:mm）」。
 
 ## 3. 目录
 

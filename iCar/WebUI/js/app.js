@@ -246,6 +246,19 @@ function showWidgetLookNote(extra) {
   if (extra === 'no-app-group') tail = ' · 写入失败：当前签名没有 App Group，小组件读不到 App 的数据';
   else if (extra === 'ok') tail = ' · 已写入';
   else if (extra && extra !== 'wait') tail = ' · 同步失败：' + extra.replace(/^ERR:/, '');
+  // 小组件刷新时会把读到车模/车漆写回 widget-seen.json，这里显示出来便于判断哪一环没生效
+  if (hasNative && typeof Native.widgetDiag === 'function') {
+    try {
+      const diag = Native.widgetDiag();
+      if (diag === 'none') tail += ' · 小组件还没读取过';
+      else if (diag && diag.indexOf('@') > 0) {
+        const parts = diag.split('@');
+        const dt = new Date(Number(parts[1]) * 1000);
+        const hm = ('0' + dt.getHours()).slice(-2) + ':' + ('0' + dt.getMinutes()).slice(-2);
+        tail += ` · 小组件上次读取 ${parts[0]}（${hm}）`;
+      }
+    } catch (e) {}
+  }
   note.textContent = base + tail;
 }
 

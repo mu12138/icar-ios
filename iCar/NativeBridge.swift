@@ -84,6 +84,7 @@ final class NativeBridge: NSObject {
           send('widgetLook', a);
         },
         widgetGroup: function () { return call('widgetGroup'); },
+        widgetDiag: function () { return call('widgetDiag'); },
         setWidgetBg: function (dataUrl) { send('setWidgetBg', [dataUrl]); },
         clearWidgetBg: function () { send('clearWidgetBg', []); },
         widgetConfirm: function (on) { send('widgetConfirm', [on ? '1' : '0']); },
@@ -139,6 +140,12 @@ final class NativeBridge: NSObject {
             return kvValue(k)
         case "version": return versionString()
         case "widgetGroup": return CarGroup.available ? "1" : "0"
+        case "widgetDiag":
+            if !CarGroup.available { return "no-group" }
+            if let seen = CarGroup.widgetSeen() {
+                return "\(seen.model)_\(seen.paint)@\(Int(seen.at))"
+            }
+            return "none"
         case "pinCode": return Store.get("pinCode") ?? ""
         case "acDiag": return lastAcLog
         case "accepted": return gate.bool(forKey: "ok") ? "true" : "false"

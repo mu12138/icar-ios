@@ -19,6 +19,22 @@ SwiftUI 写的车控 App，界面用 iOS 原生毛玻璃材质（`.ultraThinMate
 
 ## 更新记录
 
+### v1.23 (46)
+- **对照官方长安控车 1.11.8 的小组件（拆包在 `work/ios-unpack-changan-1.11.8/`）**：
+  - 官方小组件车图**不是** App 里的 3D 车模/车漆，而是 `Assets.car` 里几套固定侧视图
+    （`car_yidong` / `car_yidong_white` / `car_yidong3` / `car_cs75_20` / `car_cs75_black` /
+    `car_cs75plus` / `car_univ` / `car_univ_k` / `car_top_*`），按 `CarModelStyle`（逸动 / UNIV / CS75 等，
+    `modelAuto` 自动选）挑一张；没有车漆联动，按钮也没有二次确认。我们保留自己的 13 车型 × 6 车漆
+    真实车模渲染，比官方全。
+  - 官方跨进程共享用的是 **UserDefaults + App Group 容器里的 `.bin` 文件双份**
+    （`carremote.statusSnapshot.bin`、`carremote.settings.bin` 等），小组件读文件；官方还列了 5 个候选
+    App Group 兼容重签。我们照做：`CarGroup` 新增 `widget-look.json`（车模/车漆/手动模式/二次确认开关）、
+    `widget-snapshot.json`、`widget-pending.json`、`widget-action.json`，**读文件优先 + UserDefaults 兜底**，
+    避免小组件进程里 UserDefaults 缓存读到旧值。
+- **读取回执诊断**：小组件 timeline/snapshot 解析完车模车漆后写 `widget-seen.json`
+  （`CarGroup.recordWidgetSeen`）；App 的「小组件外观」面板会显示「小组件上次读取 c211_blue（HH:mm）」；
+  新增同步桥 `Native.widgetDiag()`，能直接看出是 App 写入失败、组件没读取，还是读取了但显示没刷新。
+
 ### v1.22 (45)
 - **修车型缩略图变问号**：`小组件外观` 和原有 `车辆外观` 两个界面里的车型缩略图（`3D/thumbs/*.jpg`）
   在真机 WKWebView 里没加载出来。改成把 13 张小图（约 104KB）**以 base64 内嵌进 app.js**
