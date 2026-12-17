@@ -19,6 +19,13 @@ SwiftUI 写的车控 App，界面用 iOS 原生毛玻璃材质（`.ultraThinMate
 
 ## 更新记录
 
+### v1.27 (50)
+- 小组件车模右下角临时角标扩展为：`<车型> v<版本> g<0/1> p<车系> s<车系>`
+  （g=扩展进程 App Group 是否可用，p=`suisui.carModel` 纯文本车系，s=快照 modelKey）。
+- App 侧同步成功时 toast 一行「已同步小组件车系 C236」；App Group 不可用时仍是
+  「小组件共享不可用：当前签名没有 App Group」。
+- 用于定位：App 换 C236 后，看 App 有没有 toast、小组件角标 g/p/s 是什么。
+
 ### v1.26 (49)
 - **小组件车系再加一层兜底**：App 每次同步车模都额外写纯文本 `suisui.carModel`（内容就是 c211/c236…），
   小组件读车模顺序改为：`suisui.carModel` → `suisui.settings.carModelStyle` → 快照 `modelKey` → c211。

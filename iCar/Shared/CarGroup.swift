@@ -88,6 +88,17 @@ enum CarGroup {
         return "c211"
     }
 
+    /// 诊断用：当前共享状态（g=App Group 可用、p=纯文本车系、s=快照车系）
+    static func widgetDebugTag() -> String {
+        let g = available ? "g1" : "g0"
+        var p = "-"
+        if let d = readSharedFile(carModelFileName),
+           let t = String(data: d, encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines),
+           !t.isEmpty { p = t }
+        let s = load()?.modelKey ?? "-"
+        return "\(g) p\(p) s\(s)"
+    }
+
     /// App 换车系/车模时把当前车系 key 写进纯文本文件 + 共享设置；变了才刷新
     @discardableResult
     static func setCarModelStyle(_ style: String) -> Bool {

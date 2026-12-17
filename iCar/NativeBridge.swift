@@ -414,16 +414,19 @@ final class NativeBridge: NSObject {
 
     private var warnedNoGroup = false
 
+    private func toastJS(_ text: String) {
+        DispatchQueue.main.async { [weak self] in
+            guard let wv = self?.webView else { return }
+            wv.evaluateJavaScript("typeof toast==='function'&&toast(\(Self.quote(text)))",
+                                  completionHandler: nil)
+        }
+    }
+
     /// App Group 不可用时提示一次（小组件读不到 App 写的数据，多半是签名没带 App Group）
     private func warnWidgetGroupOnce() {
         if warnedNoGroup { return }
         warnedNoGroup = true
-        DispatchQueue.main.async { [weak self] in
-            guard let wv = self?.webView else { return }
-            wv.evaluateJavaScript(
-                "typeof toast==='function'&&toast('小组件共享不可用：当前签名没有 App Group','warn')",
-                completionHandler: nil)
-        }
+        toastJS("小组件共享不可用：当前签名没有 App Group")
     }
 
     /// 把车况快照写进 App Group 并通知小组件刷新；modelKey 记当前车系（小组件靠它取车模侧图）
@@ -436,7 +439,7 @@ final class NativeBridge: NSObject {
         let m = CarGroup.resolveModel(seriesCode: Store.get("seriesCode") ?? "",
                                       saved: kvValue("icar.carModel"))
         s.modelKey = m
-        CarGroup.setCarModelStyle(m)
+        if CarGroup.setCarModelStyle(m) { toastJS("已同步小组件车系 \(m)") }
         CarGroup.save(s)
         CarGroup.saveCarName(s.carName)
     }
@@ -449,7 +452,7 @@ final class NativeBridge: NSObject {
             return
         }
         let m = CarGroup.resolveModel(seriesCode: Store.get("seriesCode") ?? "", saved: saved)
-        CarGroup.setCarModelStyle(m)
+        if CarGroup.setCarModelStyle(m) { toastJS("已同步小组件车系 \(m)") }
         if var s = CarGroup.load(), s.modelKey != m {
             s.modelKey = m
             CarGroup.save(s)

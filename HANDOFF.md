@@ -1,6 +1,6 @@
 # 交接：岁岁长安 · iOS 原生版（2026-12-15）
 
-> 文档版本：2026-12-17（对应 App **1.26 / 49**）
+> 文档版本：2026-12-17（对应 App **1.27 / 50**）
 > 新会话先读这篇，再读同目录 `AGENTS.md`。读完就能干活，不用问上下文。
 
 ---
@@ -15,7 +15,7 @@ iOS 客户端是个**原生外壳**：界面用安卓那套网页（`iCar/WebUI`
 
 | 项 | 值 |
 |---|---|
-| 版本 | **1.26 (49)**（`project.yml` 四个字段一起改，`release-ios.sh` 会自动改；CarWidget 也各有一份） |
+| 版本 | **1.27 (50)**（`project.yml` 四个字段一起改，`release-ios.sh` 会自动改；CarWidget 也各有一份） |
 | 最低系统 | **iOS 16.0**（`deploymentTarget.iOS`；所有后续版本都不许上调，出包后核 Info.plist） |
 | 仓库 | `https://github.com/mu12138/icar-ios`（main，**必须公开**，见 §7） |
 | 出包落点 | `/1000/AI/icar-mod/分享/`、夸克「iOS 测试版」（ipa）；zip 流程见 §5 |
@@ -108,6 +108,9 @@ iOS 客户端是个**原生外壳**：界面用安卓那套网页（`iCar/WebUI`
 - **v1.26 (49)**：车系再兜底——`CarGroup.setCarModelStyle` 同时写纯文本 `suisui.carModel`；
   `modelStyle` 读取顺序 `suisui.carModel` → `Settings.carModelStyle` → 快照 `modelKey` → c211。
   车模区右下角加临时诊断角标 `\(entry.model) · v\(版本)`（小字半透明），用于真机定位。
+- **v1.27 (50)**：角标扩展 `<model> v<版本> g0/1 p<车系> s<车系>`（`CarGroup.widgetDebugTag()`：
+  App Group 可用性、suisui.carModel 纯文本值、快照 modelKey）；`NativeBridge.updateSnapshotModel/syncWidget`
+  在车系变化时 toast「已同步小组件车系 C236」；`toastJS` 统一入口。
 
 ## 3. 目录
 

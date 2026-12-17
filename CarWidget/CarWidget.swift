@@ -16,6 +16,8 @@ struct CarStatusEntry: TimelineEntry {
     var bgData: Data? = nil
     // 待确认的指令（小组件二次确认条）
     var pending: String? = nil
+    // 临时诊断：g=App Group、p=纯文本车系、s=快照车系
+    var debugTag: String = ""
 }
 
 private func carStatusPlaceholderEntry() -> CarStatusEntry {
@@ -42,7 +44,8 @@ struct CarStatusProvider: TimelineProvider {
         completion(CarStatusEntry(date: Date(), snap: snap, available: CarGroup.available,
                                   model: model,
                                   bgData: CarGroup.widgetBackgroundData(),
-                                  pending: CarGroup.pendingConfirm()))
+                                  pending: CarGroup.pendingConfirm(),
+                                  debugTag: CarGroup.widgetDebugTag()))
     }
 
     func getTimeline(in context: Context, completion: @escaping (Timeline<CarStatusEntry>) -> Void) {
@@ -58,21 +61,22 @@ struct CarStatusProvider: TimelineProvider {
             let bg = CarGroup.widgetBackgroundData()
             let action = CarGroup.lastAction()
             let pending = CarGroup.pendingConfirm()
+            let dbg = CarGroup.widgetDebugTag()
             let entry = CarStatusEntry(date: Date(), snap: snap, available: CarGroup.available,
                                        action: action, model: model,
-                                       bgData: bg, pending: pending)
+                                       bgData: bg, pending: pending, debugTag: dbg)
             var entries = [entry]
             if action != nil {
                 // 45 秒后把操作反馈条去掉（不用等人点开 App）
                 entries.append(CarStatusEntry(date: Date().addingTimeInterval(45), snap: snap,
                                               available: CarGroup.available, action: nil,
-                                              model: model, bgData: bg, pending: pending))
+                                              model: model, bgData: bg, pending: pending, debugTag: dbg))
             }
             if pending != nil {
                 // 90 秒没确认就当过期，把确认条收掉
                 entries.append(CarStatusEntry(date: Date().addingTimeInterval(90), snap: snap,
                                               available: CarGroup.available, action: nil,
-                                              model: model, bgData: bg, pending: nil))
+                                              model: model, bgData: bg, pending: nil, debugTag: dbg))
             }
             completion(Timeline(entries: entries, policy: .after(Date().addingTimeInterval(15 * 60))))
         }
@@ -213,9 +217,10 @@ struct CarStatusEntryView: View {
             }
             .overlay(alignment: .bottomTrailing) {
                 // 临时诊断角标：当前 entry 的车型 key 与小组件包版本（用来判断是数据没到还是图没换）
-                Text("\(entry.model) · v\(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "?")")
-                    .font(.system(size: 8, weight: .medium))
+                Text("\(entry.model) v\(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "?") \(entry.debugTag)")
+                    .font(.system(size: 7.5, weight: .medium))
                     .foregroundColor(.white.opacity(0.32))
+                    .lineLimit(1).minimumScaleFactor(0.6)
                     .padding(.trailing, 2).padding(.bottom, 2)
             }
             .frame(maxHeight: .infinity)
