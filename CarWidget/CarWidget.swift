@@ -211,6 +211,13 @@ struct CarStatusEntryView: View {
                         .frame(width: 165, height: 112)
                 }
             }
+            .overlay(alignment: .bottomTrailing) {
+                // 临时诊断角标：当前 entry 的车型 key 与小组件包版本（用来判断是数据没到还是图没换）
+                Text("\(entry.model) · v\(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "?")")
+                    .font(.system(size: 8, weight: .medium))
+                    .foregroundColor(.white.opacity(0.32))
+                    .padding(.trailing, 2).padding(.bottom, 2)
+            }
             .frame(maxHeight: .infinity)
 
             Rectangle().fill(Color.white.opacity(0.08)).frame(height: 1)

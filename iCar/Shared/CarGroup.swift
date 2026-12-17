@@ -73,18 +73,26 @@ enum CarGroup {
         return true
     }
 
-    /// 小组件车模：直接用 App 同步过来的当前车系（共享设置优先，快照兜底）
+    private static let carModelFileName = "suisui.carModel"
+
+    /// 小组件车模：直接用 App 同步过来的当前车系
+    /// 读的顺序：纯文本 suisui.carModel → 共享设置 carModelStyle → 快照 modelKey → c211
     static func modelStyle(snapshot: Snapshot?) -> String {
+        if let d = readSharedFile(carModelFileName),
+           let t = String(data: d, encoding: .utf8)?
+            .trimmingCharacters(in: .whitespacesAndNewlines),
+           modelKeys.contains(t) { return t }
         let s = loadSettings()
         if modelKeys.contains(s.carModelStyle) { return s.carModelStyle }
         if let k = snapshot?.modelKey, modelKeys.contains(k) { return k }
         return "c211"
     }
 
-    /// App 换车系/车模时把当前车系 key 写进共享设置；变了才写并刷新
+    /// App 换车系/车模时把当前车系 key 写进纯文本文件 + 共享设置；变了才刷新
     @discardableResult
     static func setCarModelStyle(_ style: String) -> Bool {
         guard modelKeys.contains(style) else { return false }
+        if let d = style.data(using: .utf8) { writeSharedFile(carModelFileName, d) }
         var s = loadSettings()
         if s.carModelStyle == style { return false }
         s.carModelStyle = style

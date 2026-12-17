@@ -19,6 +19,12 @@ SwiftUI 写的车控 App，界面用 iOS 原生毛玻璃材质（`.ultraThinMate
 
 ## 更新记录
 
+### v1.26 (49)
+- **小组件车系再加一层兜底**：App 每次同步车模都额外写纯文本 `suisui.carModel`（内容就是 c211/c236…），
+  小组件读车模顺序改为：`suisui.carModel` → `suisui.settings.carModelStyle` → 快照 `modelKey` → c211。
+- **临时诊断角标**：车况小组件车模区右下角显示 `<车型 key> · v<包版本>`（例：`c236 · v1.26`，小字半透明）。
+  用来判断：角标是不是新版本、换车模后角标 key 有没有变、图有没有跟着换。
+
 ### v1.25 (48)
 - **小组件车模设置彻底删除**：去掉车辆设置里的「小组件车模」入口和面板
   （`row-widget-look` / `#wlook-sheet`）、`Native.widgetStyleGet/widgetStyleSet`、`Native.widgetGroup/widgetDiag`、
