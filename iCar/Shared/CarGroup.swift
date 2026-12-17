@@ -150,6 +150,22 @@ enum CarGroup {
         return changed
     }
 
+    // MARK: 小组件外观手动模式（App 里手动指定车模/车漆，不跟 App 内 3D 车模走）
+
+    private static let widgetManualKey = "icar.widgetManualOn"
+
+    static func setWidgetManual(_ on: Bool) {
+        guard let d = defaults else { return }
+        d.set(on ? "1" : "0", forKey: widgetManualKey)
+        _ = d.synchronize()
+    }
+
+    static func widgetManualEnabled() -> Bool {
+        let d = defaults
+        _ = d?.synchronize()
+        return (d?.string(forKey: widgetManualKey) ?? "0") == "1"
+    }
+
     // MARK: 小组件壁纸背景（用户截的空白桌面图裁切块，App Group 文件）
 
     private static let widgetBgName = "widget-bg.jpg"

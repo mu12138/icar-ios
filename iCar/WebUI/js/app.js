@@ -157,13 +157,52 @@ function paintOf(k) { return PAINTS.find(p => p.k === k) || PAINTS[0]; }
 window.CAR_MODEL_FILE = currentModelFile();
 window.CAR_PAINT = paintOf(paintKey()).hex;
 
+// 小组件外观：默认跟着 App 内 3D 车模；也可以在「车辆设置 → 小组件外观」里手动指定
+// （手动模式存 App Group 的 icar.widgetManualOn 标记，原生自动同步看到它会跳过覆盖）
+let widgetManual = null;
+
+function loadWidgetManual() {
+  if (widgetManual) return widgetManual;
+  const on = store.get('icar.widgetManualOn', '0') === '1';
+  const mm = store.get('icar.widgetManualModel', '');
+  const mp = store.get('icar.widgetManualPaint', '');
+  widgetManual = {
+    on: on,
+    model: byKey(mm) ? mm : currentModelKey(),
+    paint: PAINTS.some(p => p.k === mp) ? mp : paintKey()
+  };
+  return widgetManual;
+}
+
+function saveWidgetManual(on, model, paint) {
+  widgetManual = {
+    on: !!on,
+    model: byKey(model) ? model : currentModelKey(),
+    paint: PAINTS.some(p => p.k === paint) ? paint : paintKey()
+  };
+  store.set('icar.widgetManualOn', widgetManual.on ? '1' : '0');
+  store.set('icar.widgetManualModel', widgetManual.model);
+  store.set('icar.widgetManualPaint', widgetManual.paint);
+}
+
+function widgetLookDesired() {
+  const m = loadWidgetManual();
+  if (m.on) return { model: m.model, paint: m.paint, manual: true };
+  return { model: currentModelKey(), paint: paintKey(), manual: false };
+}
+
 // 换车漆/车模时把最终外观直接告诉原生：立刻写 App Group 并刷新小组件，不等下一次车况刷新
 // 注意传明确的新值：刚 Native.kvSet 完马上 Native.kvGet 可能还是旧值（消息是异步的）
-function notifyWidgetLook(model, paint) {
+function notifyWidgetLook(model, paint, manual) {
   if (!hasNative) return;
   try {
-    if (typeof Native.widgetLook === 'function') Native.widgetLook(model, paint);
+    if (typeof Native.widgetLook === 'function') Native.widgetLook(model, paint, manual ? '1' : '0');
   } catch (e) {}
+}
+
+function pushWidgetLook() {
+  const d = widgetLookDesired();
+  notifyWidgetLook(d.model, d.paint, d.manual);
 }
 
 function chooseModel(key) {
@@ -173,7 +212,11 @@ function chooseModel(key) {
   if (key === 'auto') {
     try { autoKey = detectModelKey(api.state().seriesCode) || 'c211'; } catch (e) {}
   }
-  notifyWidgetLook(key === 'auto' ? autoKey : key, paintKey());
+  if (loadWidgetManual().on) {
+    pushWidgetLook();   // 手动外观不跟 App 车模变
+  } else {
+    notifyWidgetLook(key === 'auto' ? autoKey : key, paintKey(), false);
+  }
   // 留一点时间让原生桥收完外观消息再刷新页面
   setTimeout(() => location.reload(), 250);
 }
@@ -235,9 +278,68 @@ function choosePaint(k) {
   window.CAR_PAINT = p.hex;
   if (window.vehicle3D && window.vehicle3D.applyPaint) window.vehicle3D.applyPaint(p.hex);
   renderPaintRow();
-  notifyWidgetLook(currentModelKey(), p.k);
+  if (loadWidgetManual().on) pushWidgetLook();
+  else notifyWidgetLook(currentModelKey(), p.k, false);
 }
 
+
+// ---------------- 小组件外观（手动指定车模/车漆，不影响 App 内 3D 车模） ----------------
+function renderWidgetLookSheet() {
+  const cur = loadWidgetManual();
+  const note = $('wlook-note');
+  if (note) {
+    note.textContent = cur.on
+      ? `当前：手动 ${byKey(cur.model).code} · ${paintOf(cur.paint).name}`
+      : `当前：跟随 App（${byKey(currentModelKey()).code} · ${paintOf(paintKey()).name}）`;
+  }
+  const pr = $('wlook-paints');
+  if (pr) {
+    pr.innerHTML = PAINTS.map(p => `
+      <div class="paint${cur.paint === p.k ? ' on' : ''}" data-k="${p.k}">
+        <i style="background:${p.hex}"></i><span>${p.name}</span>
+      </div>`).join('');
+    pr.querySelectorAll('.paint').forEach(el => {
+      el.onclick = () => {
+        const c = loadWidgetManual();
+        saveWidgetManual(true, c.model, el.dataset.k);
+        pushWidgetLook();
+        renderWidgetLookSheet();
+      };
+    });
+  }
+  const mg = $('wlook-models');
+  if (mg) {
+    mg.innerHTML = CAR_MODELS.map(m => `
+      <div class="model-cell${cur.model === m.key ? ' on' : ''}" data-k="${m.key}">
+        <div class="thumb"><img src="3D/thumbs/${m.key}.jpg" loading="lazy" alt=""></div>
+        <div class="mc">${m.code}</div>
+        <div class="mt">${m.type}</div>
+      </div>`).join('');
+    mg.querySelectorAll('.model-cell').forEach(el => {
+      el.onclick = () => {
+        const c = loadWidgetManual();
+        saveWidgetManual(true, el.dataset.k, c.paint);
+        pushWidgetLook();
+        renderWidgetLookSheet();
+      };
+    });
+  }
+}
+
+function bindWidgetLook() {
+  const row = $('row-widget-look'), sheet = $('wlook-sheet');
+  if (!row || !sheet) return;
+  row.addEventListener('click', () => {
+    renderWidgetLookSheet();
+    sheet.classList.add('show');
+  });
+  $('wlook-x').addEventListener('click', () => sheet.classList.remove('show'));
+  $('wlook-auto').addEventListener('click', () => {
+    saveWidgetManual(false, currentModelKey(), paintKey());
+    pushWidgetLook();
+    renderWidgetLookSheet();
+  });
+}
 
 // ---------------- 小组件透明背景：空白桌面截图裁一块当小组件背景 ----------------
 // 桌面小组件扩展拿不到壁纸，公开 API 也没法让容器透明（clear 会落回白底）；
@@ -2662,9 +2764,10 @@ function bindApp() {
   });
   $('model-x').addEventListener('click', () => $('model-sheet').classList.remove('show'));
   bindWidgetBg();
-  // 页面加载后主动把当前车模/车漆 + 二次确认开关推给原生（不依赖 kvSet 消息是否送达）
-  try { notifyWidgetLook(currentModelKey(), paintKey()); } catch (e) {}
+  // 页面加载后主动把当前车模/车漆（或手动外观）+ 二次确认开关推给原生（不依赖 kvSet 消息是否送达）
+  try { pushWidgetLook(); } catch (e) {}
   try { if (hasNative && typeof Native.widgetConfirm === 'function') Native.widgetConfirm(needConfirm()); } catch (e) {}
+  bindWidgetLook();
   $('card-loc').addEventListener('click', () => {
     const t = $('loc-sub').textContent.split(' · ')[0].split(', ');
     if (t.length === 2) api.openMap(parseFloat(t[0]), parseFloat(t[1]));

@@ -78,7 +78,7 @@ final class NativeBridge: NSObject {
         state:    function () { return call('state'); },
         kvGet:    function (k) { return call('kvGet', [k]); },
         kvSet:    function (k, v) { send('kvSet', [k, v]); },
-        widgetLook: function (model, paint) { send('widgetLook', [model, paint]); },
+        widgetLook: function (model, paint, manual) { send('widgetLook', [model, paint, manual || '0']); },
         setWidgetBg: function (dataUrl) { send('setWidgetBg', [dataUrl]); },
         clearWidgetBg: function () { send('clearWidgetBg', []); },
         widgetConfirm: function (on) { send('widgetConfirm', [on ? '1' : '0']); },
@@ -195,9 +195,12 @@ final class NativeBridge: NSObject {
             DebugLog.shared.add("小组件二次确认=\(on != "0" ? "1" : "0")")
             return
         case "widgetLook":
-            // 网页换车漆/车模时直接把最终值传过来（不依赖 kv 落盘/读回，少一层时序问题）
+            // 网页把最终要显示的车模/车漆直接传过来（不依赖 kv 落盘/读回，少一层时序问题）
+            // 第三个参数 manual=1 表示 App 里手动指定了小组件外观（自动同步不再覆盖）
             let lookModel = args.first as? String ?? ""
             let lookPaint = args.count > 1 ? (args[1] as? String ?? "") : ""
+            let manual = args.count > 2 ? (args[2] as? String ?? "0") : "0"
+            CarGroup.setWidgetManual(manual == "1")
             applyWidgetAppearance(model: lookModel, paint: lookPaint)
             return
         case "setWidgetBg":
@@ -422,12 +425,21 @@ final class NativeBridge: NSObject {
         let custom = kvValue("icar.carName").trimmingCharacters(in: .whitespacesAndNewlines)
         let series = Store.get("seriesName") ?? ""
         s.carName = custom.isEmpty ? series : custom
-        let model = CarGroup.resolveModel(seriesCode: Store.get("seriesCode") ?? "", saved: kvValue("icar.carModel"))
-        let paint = CarGroup.resolvePaint(kvValue("icar.paint"))
-        s.modelKey = model
-        s.paintKey = paint
-        CarGroup.save(s)
-        CarGroup.setWidgetAppearance(model: model, paint: paint)   // 只在变了时刷新
+        if CarGroup.widgetManualEnabled() {
+            // App 里手动指定了小组件外观：快照也跟着当前小组件外观走，别覆盖
+            let ap = CarGroup.widgetAppearance(fallback: (model: s.modelKey ?? "c211",
+                                                          paint: s.paintKey ?? "white"))
+            s.modelKey = ap.model
+            s.paintKey = ap.paint
+            CarGroup.save(s)
+        } else {
+            let model = CarGroup.resolveModel(seriesCode: Store.get("seriesCode") ?? "", saved: kvValue("icar.carModel"))
+            let paint = CarGroup.resolvePaint(kvValue("icar.paint"))
+            s.modelKey = model
+            s.paintKey = paint
+            CarGroup.save(s)
+            CarGroup.setWidgetAppearance(model: model, paint: paint)   // 只在变了时刷新
+        }
         CarGroup.saveCarName(s.carName)
     }
 
@@ -452,6 +464,7 @@ final class NativeBridge: NSObject {
     }
 
     private func syncWidgetAppearance() {
+        if CarGroup.widgetManualEnabled() { return }   // 手动模式下别被自动同步覆盖
         let ap = currentWidgetAppearance()
         applyWidgetAppearance(model: ap.model, paint: ap.paint)
     }

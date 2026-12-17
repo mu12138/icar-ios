@@ -19,6 +19,18 @@ SwiftUI 写的车控 App，界面用 iOS 原生毛玻璃材质（`.ultraThinMate
 
 ## 更新记录
 
+### v1.21 (44)
+- **回滚可配置小组件，修桌面灰色占位（只有灰色块）**：v1.20 把车况小组件改成 iOS 17+ 的
+  `AppIntentConfiguration`（长按编辑选车型/车漆）后，真机桌面组件只显示 WidgetKit 的灰色
+  placeholder。恢复 v1.19 的 `StaticConfiguration` 直接注册（`CarStatusWidget` + `CarQuickWidget`），
+  去掉 `CarWidgetConfigIntent` / `WidgetCarModelChoice` / `WidgetCarPaintChoice` /
+  `CarStatusIntentProvider` / `CarStatusWidgetConfigurable`。
+- **手动小组件外观改到 App 内**：更多 → 车辆设置 → **小组件外观**，可手动选 13 车型 × 6 车漆，或点
+  「跟随 App」；不影响 App 内 3D 车模。网页 `Native.widgetLook(model, paint, manual)` 第三个参数标明
+  手动模式，原生写进 App Group 独立 key + `icar.widgetManualOn` 标记；手动模式下 `syncWidget` /
+  `syncWidgetAppearance` 不再用 App 车模/车漆覆盖小组件外观。
+- 小组件二次确认保留（v1.20 的 `WidgetCommandIntent` + 组件内确认条 确认/取消 + 90 秒过期）。
+
 ### v1.20 (43)
 - **小组件可手动选车模/车漆（iOS 17+）**：长按「车况」小组件 → 编辑小组件 → 多出「车型」「车漆」
   两个选项（跟随 App / 具体车型 / 六种颜色）。配置由系统通过 `AppIntentConfiguration` 传给组件，

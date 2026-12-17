@@ -330,6 +330,10 @@
           <div class="set-txt"><b>控车码</b><span id="pin-state">未设置，部分车型下发指令需要</span></div>
           <span class="go">设置</span>
         </div>
+        <div class="set-row" id="row-widget-look">
+          <div class="set-txt"><b>小组件外观</b><span>手动指定小组件显示的车模和车漆（不影响 App 内 3D 车模）</span></div>
+          <span class="go">设置</span>
+        </div>
         <div class="set-row" id="row-tank">
           <div class="set-txt"><b>油箱容量</b><span id="tank-sub">50 L · 换车型请按实际改</span></div>
           <span class="go" id="tank-btn">修改</span>
@@ -481,6 +485,24 @@
       <button class="pa-btn" id="pa-hide">隐藏</button>
     </div>
     <div class="pa-hint">删除＝服务端真删，所有设备都没了<br>隐藏＝只在这台手机不显示</div>
+  </div>
+</div>
+
+<div class="sheet" id="wlook-sheet">
+  <div class="sheet-hd">
+    <span>小组件外观</span>
+    <span class="sheet-x" id="wlook-x">关闭</span>
+  </div>
+  <div class="sheet-bd">
+    <div class="set-hd">手动指定小组件显示的车模和车漆，不影响 App 内 3D 车模；点「跟随 App」则跟着「车辆设置」里的车型/车漆走。</div>
+    <div class="th-btns">
+      <button class="th-btn primary" id="wlook-auto">跟随 App</button>
+    </div>
+    <div class="paint-hd">车漆</div>
+    <div class="paint-row" id="wlook-paints"></div>
+    <div class="paint-hd">车型</div>
+    <div class="model-grid" id="wlook-models"></div>
+    <div class="loc-note" id="wlook-note">--</div>
   </div>
 </div>
 

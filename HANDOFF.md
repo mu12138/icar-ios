@@ -1,6 +1,6 @@
 # 交接：岁岁长安 · iOS 原生版（2026-12-15）
 
-> 文档版本：2026-12-17（对应 App **1.20 / 43**）
+> 文档版本：2026-12-17（对应 App **1.21 / 44**）
 > 新会话先读这篇，再读同目录 `AGENTS.md`。读完就能干活，不用问上下文。
 
 ---
@@ -15,7 +15,7 @@ iOS 客户端是个**原生外壳**：界面用安卓那套网页（`iCar/WebUI`
 
 | 项 | 值 |
 |---|---|
-| 版本 | **1.20 (43)**（`project.yml` 四个字段一起改，`release-ios.sh` 会自动改；CarWidget 也各有一份） |
+| 版本 | **1.21 (44)**（`project.yml` 四个字段一起改，`release-ios.sh` 会自动改；CarWidget 也各有一份） |
 | 最低系统 | **iOS 16.0**（`deploymentTarget.iOS`；所有后续版本都不许上调，出包后核 Info.plist） |
 | 仓库 | `https://github.com/mu12138/icar-ios`（main，**必须公开**，见 §7） |
 | 出包落点 | `/1000/AI/icar-mod/分享/`、夸克「iOS 测试版」（ipa）；zip 流程见 §5 |
@@ -71,6 +71,13 @@ iOS 客户端是个**原生外壳**：界面用安卓那套网页（`iCar/WebUI`
   `WidgetConfirmOverlay`（确认 `WidgetConfirmIntent` / 取消 `WidgetCancelIntent`，90 秒过期）；
   `Native.widgetConfirm(on)` 在切换和页面加载时主动同步；`bindApp()` 页面加载也主动
   `notifyWidgetLook(currentModelKey(), paintKey())`。WebHashes 已回写。
+- **v1.21 (44)**：**回滚 v1.20 的 AppIntentConfiguration / 条件 WidgetBundle**（真机桌面小组件变成
+  灰色 placeholder，什么都没有）→ 恢复 `CarWidgetBundle` 直接 `CarStatusWidget(); CarQuickWidget()`
+  的 StaticConfiguration；删掉 ConfigIntent / 枚举 / IntentProvider / Configurable Widget。
+  手动外观改到 App：更多 → 车辆设置 → 小组件外观（`#wlook-sheet`，13 车型 × 6 车漆 + 跟随 App）；
+  `Native.widgetLook(model, paint, manual)` 带 third param；`CarGroup.widgetManualEnabled/setWidgetManual`
+  （App Group `icar.widgetManualOn`）；手动模式下 `syncWidget/syncWidgetAppearance` 跳过自动外观覆盖。
+  二次确认 UI 保留。
 
 ## 3. 目录
 
@@ -162,9 +169,10 @@ iOS 客户端是个**原生外壳**：界面用安卓那套网页（`iCar/WebUI`
   自己拉：快照超 2 分钟或没有快照时，用 `CarIntentEngine.refreshSnapshotQuiet()` 调 `/app2/api/car/data`
   （`saveQuiet` 只写不 reload，避免循环），15 分钟兜底；失败用缓存。**和官方 CarCore `CarService.refresh`
   一个思路。**
-- **配置（iOS 17+）**：长按车况小组件 → 编辑小组件 → 车型/车漆（`CarWidgetConfigIntent`，
-  `AppIntentConfiguration`，kind 仍是 `CarStatusWidget`；「跟随 App」时用 App Group 独立 key）。
-  `CarStatusIntentProvider` 的 entry model/paint 优先用配置里的值；iOS 16 是 `StaticConfiguration`。
+- **手动外观**：v1.21 起在 App 内 **更多 → 车辆设置 → 小组件外观**（`#wlook-sheet`）手动选
+  13 车型 × 6 车漆或「跟随 App」，不影响 App 内 3D 车模；网页调 `Native.widgetLook(model, paint, manual)`，
+  原生写 App Group 独立 key + `icar.widgetManualOn`；手动模式下自动同步不再覆盖。v1.20 试过
+  `AppIntentConfiguration` 长按编辑，真机桌面只显示灰色 placeholder，已回滚，别再上。
 - **按钮**：iOS 17+ `Button(intent: WidgetCommandIntent(command:))` 执行（`openAppWhenRun=false`）。
   开着「操作二次确认」时先在 App Group 记待确认指令并 reload，`WidgetConfirmOverlay` 盖一层
   「确认 XXX？[取消][确认]」（`WidgetCancelIntent` / `WidgetConfirmIntent`，90 秒过期）；关掉就直接

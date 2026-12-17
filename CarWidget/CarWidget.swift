@@ -92,112 +92,6 @@ struct CarStatusProvider: TimelineProvider {
     }
 }
 
-// MARK: - 小组件编辑里手动选车模/车漆（iOS 17+；不选就跟随 App）
-
-@available(iOS 17.0, *)
-enum WidgetCarModelChoice: String, AppEnum {
-    case auto, c211, c236, c281, c281_p, c589, c589_p, cd569, s202, s203, s203_p, s311, s311_p, s311mca
-
-    static var typeDisplayRepresentation: TypeDisplayRepresentation = "车型"
-    static var caseDisplayRepresentations: [WidgetCarModelChoice: DisplayRepresentation] = [
-        .auto: "跟随 App", .c211: "C211", .c236: "C236", .c281: "C281", .c281_p: "C281 P",
-        .c589: "C589", .c589_p: "C589 P", .cd569: "CD569", .s202: "S202", .s203: "S203",
-        .s203_p: "S203 P", .s311: "S311", .s311_p: "S311 P", .s311mca: "S311MCA",
-    ]
-}
-
-@available(iOS 17.0, *)
-enum WidgetCarPaintChoice: String, AppEnum {
-    case auto, white, silver, grey, black, red, blue
-
-    static var typeDisplayRepresentation: TypeDisplayRepresentation = "车漆"
-    static var caseDisplayRepresentations: [WidgetCarPaintChoice: DisplayRepresentation] = [
-        .auto: "跟随 App", .white: "白", .silver: "银", .grey: "灰",
-        .black: "黑", .red: "红", .blue: "蓝",
-    ]
-}
-
-@available(iOS 17.0, *)
-struct CarWidgetConfigIntent: WidgetConfigurationIntent {
-    static var title: LocalizedStringResource = "车模与车漆"
-    static var description = IntentDescription("手动指定小组件显示的车模和车漆；选「跟随 App」用 App 里的设置")
-
-    @Parameter(title: "车型", default: .auto)
-    var model: WidgetCarModelChoice
-
-    @Parameter(title: "车漆", default: .auto)
-    var paint: WidgetCarPaintChoice
-
-    init() {}
-    init(model: WidgetCarModelChoice, paint: WidgetCarPaintChoice) {
-        self.model = model
-        self.paint = paint
-    }
-}
-
-@available(iOS 17.0, *)
-struct CarStatusIntentProvider: AppIntentTimelineProvider {
-    typealias Intent = CarWidgetConfigIntent
-    typealias Entry = CarStatusEntry
-
-    private func look(_ c: CarWidgetConfigIntent, _ snap: CarGroup.Snapshot?) -> (model: String, paint: String) {
-        carLookAppearance(modelOverride: c.model == .auto ? nil : c.model.rawValue,
-                          paintOverride: c.paint == .auto ? nil : c.paint.rawValue,
-                          snap: snap)
-    }
-
-    func placeholder(in context: Context) -> CarStatusEntry { carStatusPlaceholderEntry() }
-
-    func snapshot(for configuration: CarWidgetConfigIntent, in context: Context) async -> CarStatusEntry {
-        let snap = CarGroup.load()
-        let ap = look(configuration, snap)
-        return CarStatusEntry(date: Date(), snap: snap, available: CarGroup.available,
-                              model: ap.model, paint: ap.paint,
-                              bgData: CarGroup.widgetBackgroundData(),
-                              pending: CarGroup.pendingConfirm())
-    }
-
-    func timeline(for configuration: CarWidgetConfigIntent, in context: Context) async -> Timeline<CarStatusEntry> {
-        var snap = CarGroup.load()
-        let stale = snap == nil || (Date().timeIntervalSince1970 - (snap?.updated ?? 0) > 120)
-        if stale && CarIntentEngine.loggedIn() {
-            if let fresh = try? await CarIntentEngine.refreshSnapshotQuiet() { snap = fresh }
-        }
-        let ap = look(configuration, snap)
-        let bg = CarGroup.widgetBackgroundData()
-        let pending = CarGroup.pendingConfirm()
-        let action = CarGroup.lastAction()
-        let entry = CarStatusEntry(date: Date(), snap: snap, available: CarGroup.available,
-                                   action: action, model: ap.model, paint: ap.paint, bgData: bg, pending: pending)
-        var entries = [entry]
-        if action != nil {
-            entries.append(CarStatusEntry(date: Date().addingTimeInterval(45), snap: snap,
-                                          available: CarGroup.available, action: nil,
-                                          model: ap.model, paint: ap.paint, bgData: bg, pending: pending))
-        }
-        if pending != nil {
-            entries.append(CarStatusEntry(date: Date().addingTimeInterval(90), snap: snap,
-                                          available: CarGroup.available, action: nil,
-                                          model: ap.model, paint: ap.paint, bgData: bg, pending: nil))
-        }
-        return Timeline(entries: entries, policy: .after(Date().addingTimeInterval(15 * 60)))
-    }
-}
-
-@available(iOS 17.0, *)
-struct CarStatusWidgetConfigurable: Widget {
-    var body: some WidgetConfiguration {
-        AppIntentConfiguration(kind: "CarStatusWidget",
-                               intent: CarWidgetConfigIntent.self,
-                               provider: CarStatusIntentProvider()) { entry in
-            CarStatusEntryView(entry: entry)
-        }
-        .configurationDisplayName("车况")
-        .description("油量/续航/车锁 + 车模（长按编辑可手动选车型/车漆）+ 解锁/锁车/空调/启动")
-        .supportedFamilies([.systemMedium])
-    }
-}
-
 // MARK: - 颜色 / 液态玻璃背景（透明底 + 中性高光 + 细亮边，不再画四色光晕）
 
 private extension Color {
@@ -600,14 +494,7 @@ private struct WidgetConfirmOverlay: View {
 @main
 struct CarWidgetBundle: WidgetBundle {
     var body: some Widget {
-        widgets()
-    }
-
-    func widgets() -> some Widget {
-        if #available(iOS 17.0, *) {
-            return WidgetBundleBuilder.buildBlock(CarStatusWidgetConfigurable(), CarQuickWidget())
-        } else {
-            return WidgetBundleBuilder.buildBlock(CarStatusWidget(), CarQuickWidget())
-        }
+        CarStatusWidget()
+        CarQuickWidget()
     }
 }
