@@ -431,31 +431,32 @@ final class NativeBridge: NSObject {
 
     /// 把车况快照写进 App Group 并通知小组件刷新；modelKey 记当前车系（小组件靠它取车模侧图）
     private func syncWidget(_ payload: [String: Any]) {
+        let m = CarGroup.resolveModel(seriesCode: Store.get("seriesCode") ?? "",
+                                      saved: kvValue("icar.carModel"))
+        // 车系先写 Keychain（没有 App Group 签名时只有它能跨进程；小组件进程读得到 token 就能读它）
+        if CarGroup.setCarModelStyle(m) { toastJS("已同步小组件车系 \(m)") }
         guard CarGroup.available else { warnWidgetGroupOnce(); return }
         var s = CarGroup.Snapshot(payload: payload)
         let custom = kvValue("icar.carName").trimmingCharacters(in: .whitespacesAndNewlines)
         let series = Store.get("seriesName") ?? ""
         s.carName = custom.isEmpty ? series : custom
-        let m = CarGroup.resolveModel(seriesCode: Store.get("seriesCode") ?? "",
-                                      saved: kvValue("icar.carModel"))
         s.modelKey = m
-        if CarGroup.setCarModelStyle(m) { toastJS("已同步小组件车系 \(m)") }
         CarGroup.save(s)
         CarGroup.saveCarName(s.carName)
     }
 
-    /// 把当前车系 key 同步进共享设置 + 快照（网页换车模/App 回前台时调用）
+    /// 把当前车系 key 同步进 Keychain + 共享设置 + 快照（网页换车模/App 回前台时调用）
     private func updateSnapshotModel(_ saved: String) {
-        guard CarGroup.available else {
-            warnWidgetGroupOnce()
-            DebugLog.shared.add("小组件车系同步失败：App Group 不可用")
-            return
-        }
         let m = CarGroup.resolveModel(seriesCode: Store.get("seriesCode") ?? "", saved: saved)
         if CarGroup.setCarModelStyle(m) { toastJS("已同步小组件车系 \(m)") }
-        if var s = CarGroup.load(), s.modelKey != m {
-            s.modelKey = m
-            CarGroup.save(s)
+        if CarGroup.available {
+            if var s = CarGroup.load(), s.modelKey != m {
+                s.modelKey = m
+                CarGroup.save(s)
+            }
+        } else {
+            warnWidgetGroupOnce()
+            DebugLog.shared.add("小组件车系已写 Keychain（App Group 不可用）")
         }
         DebugLog.shared.add("小组件车系 \(m)")
     }

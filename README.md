@@ -19,6 +19,17 @@ SwiftUI 写的车控 App，界面用 iOS 原生毛玻璃材质（`.ultraThinMate
 
 ## 更新记录
 
+### v1.28 (51)
+- **小组件角标给出答案：`g0`** —— 扩展进程读不到 App Group（用户签名没带这个能力；车况还是好的，因为扩展是
+  自己拿 Keychain 里的 token 拉接口）。于是车系改走 **Keychain 跨进程**：
+  - `CarGroup.setCarModelStyle` 额外 `Store.set(model, for: "widgetCarModel")`；
+    `modelStyle` 读取顺序：Keychain `widgetCarModel` → 纯文本 `suisui.carModel` → 共享设置 → 快照 → c211。
+  - `confirmEnabled`、待确认指令、操作反馈也补了 Keychain 通道（`widgetConfirm`、`widgetPendingCmd/At`、
+    `widgetLastActionText/At`），没有 App Group 也能二次确认和回显。
+  - App 的 `syncWidget/updateSnapshotModel` 不再因无 App Group 提前返回，先写 Keychain 车系。
+  - 角标加 `k<车系>`（Keychain 读到的值）：`g0 p- s- k236` 即通道成功。
+- `CarIntentEngine` 刷新快照时 modelKey 用 `CarGroup.modelStyle`（Keychain 优先）。
+
 ### v1.27 (50)
 - 小组件车模右下角临时角标扩展为：`<车型> v<版本> g<0/1> p<车系> s<车系>`
   （g=扩展进程 App Group 是否可用，p=`suisui.carModel` 纯文本车系，s=快照 modelKey）。

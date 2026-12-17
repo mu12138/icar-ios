@@ -76,8 +76,10 @@ enum CarGroup {
     private static let carModelFileName = "suisui.carModel"
 
     /// 小组件车模：直接用 App 同步过来的当前车系
-    /// 读的顺序：纯文本 suisui.carModel → 共享设置 carModelStyle → 快照 modelKey → c211
+    /// 读的顺序：Keychain（签名没有 App Group 时唯一能跨进程的通道，token 也靠它）→
+    /// 纯文本 suisui.carModel → 共享设置 carModelStyle → 快照 modelKey → c211
     static func modelStyle(snapshot: Snapshot?) -> String {
+        if let k = Store.get("widgetCarModel"), modelKeys.contains(k) { return k }
         if let d = readSharedFile(carModelFileName),
            let t = String(data: d, encoding: .utf8)?
             .trimmingCharacters(in: .whitespacesAndNewlines),
@@ -88,7 +90,7 @@ enum CarGroup {
         return "c211"
     }
 
-    /// 诊断用：当前共享状态（g=App Group 可用、p=纯文本车系、s=快照车系）
+    /// 诊断用：当前共享状态（g=App Group、p=纯文本车系、s=快照车系、k=Keychain 车系）
     static func widgetDebugTag() -> String {
         let g = available ? "g1" : "g0"
         var p = "-"
@@ -96,18 +98,24 @@ enum CarGroup {
            let t = String(data: d, encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines),
            !t.isEmpty { p = t }
         let s = load()?.modelKey ?? "-"
-        return "\(g) p\(p) s\(s)"
+        let k = Store.get("widgetCarModel") ?? "-"
+        return "\(g) p\(p) s\(s) k\(k.isEmpty ? "-" : k)"
     }
 
-    /// App 换车系/车模时把当前车系 key 写进纯文本文件 + 共享设置；变了才刷新
+    /// App 换车系/车模时把当前车系 key 写进 Keychain + 纯文本文件 + 共享设置；变了才刷新
     @discardableResult
     static func setCarModelStyle(_ style: String) -> Bool {
         guard modelKeys.contains(style) else { return false }
+        let kcOld = Store.get("widgetCarModel") ?? ""
+        if kcOld != style { Store.set(style, for: "widgetCarModel") }
         if let d = style.data(using: .utf8) { writeSharedFile(carModelFileName, d) }
         var s = loadSettings()
-        if s.carModelStyle == style { return false }
-        s.carModelStyle = style
-        return saveSettings(s)
+        var changed = kcOld != style
+        if s.carModelStyle != style {
+            s.carModelStyle = style
+            if saveSettings(s) { changed = true }
+        }
+        return changed
     }
 
     private static let snapshotKey = "suisui.statusSnapshot"
@@ -260,6 +268,7 @@ enum CarGroup {
 
     /// App 里的「操作二次确认」开关（默认开），写进共享设置给小组件用
     static func setConfirmEnabled(_ on: Bool) {
+        Store.set(on ? "1" : "0", for: "widgetConfirm")
         var s = loadSettings()
         if s.widgetConfirm != on {
             s.widgetConfirm = on
@@ -268,15 +277,18 @@ enum CarGroup {
     }
 
     static func confirmEnabled() -> Bool {
-        loadSettings().widgetConfirm
+        if let v = Store.get("widgetConfirm"), !v.isEmpty { return v != "0" }
+        return loadSettings().widgetConfirm
     }
 
     private struct PendingState: Codable { var cmd: String; var at: Double }
     private static let pendingFileName = "suisui.widgetPending.bin"
 
     static func setPendingConfirm(_ cmd: String) {
-        guard let d = defaults else { return }
         let at = Date().timeIntervalSince1970
+        Store.set(cmd, for: "widgetPendingCmd")
+        Store.set(String(at), for: "widgetPendingAt")
+        guard let d = defaults else { return }
         if let data = try? JSONEncoder().encode(PendingState(cmd: cmd, at: at)) {
             writeSharedFile(pendingFileName, data)
         }
@@ -286,6 +298,10 @@ enum CarGroup {
     }
 
     static func pendingConfirm(within sec: TimeInterval = 90) -> String? {
+        if let cmd = Store.get("widgetPendingCmd"), !cmd.isEmpty,
+           let ats = Store.get("widgetPendingAt"), let at = Double(ats) {
+            return Date().timeIntervalSince1970 - at <= sec ? cmd : nil
+        }
         if let data = readSharedFile(pendingFileName),
            let st = try? JSONDecoder().decode(PendingState.self, from: data), !st.cmd.isEmpty {
             return Date().timeIntervalSince1970 - st.at <= sec ? st.cmd : nil
@@ -301,9 +317,15 @@ enum CarGroup {
     static func takePendingConfirm() -> String? {
         var cmd = ""
         var at = 0.0
+        if let kc = Store.get("widgetPendingCmd"), !kc.isEmpty {
+            cmd = kc
+            if let ats = Store.get("widgetPendingAt"), let v = Double(ats) { at = v }
+        }
+        Store.del("widgetPendingCmd")
+        Store.del("widgetPendingAt")
         if let data = readSharedFile(pendingFileName),
            let st = try? JSONDecoder().decode(PendingState.self, from: data) {
-            cmd = st.cmd; at = st.at
+            if cmd.isEmpty { cmd = st.cmd; at = st.at }
         }
         removeSharedFile(pendingFileName)
         if let d = defaults {
@@ -321,6 +343,8 @@ enum CarGroup {
     }
 
     static func clearPendingConfirm() {
+        Store.del("widgetPendingCmd")
+        Store.del("widgetPendingAt")
         removeSharedFile(pendingFileName)
         guard let d = defaults else { return }
         d.removeObject(forKey: pendingCmdKey)
@@ -336,8 +360,10 @@ enum CarGroup {
     private static let actionFileName = "suisui.lastAction.bin"
 
     static func recordAction(_ text: String) {
-        guard let d = defaults else { return }
         let at = Date().timeIntervalSince1970
+        Store.set(text, for: "widgetLastActionText")
+        Store.set(String(at), for: "widgetLastActionAt")
+        guard let d = defaults else { WidgetCenter.shared.reloadAllTimelines(); return }
         if let data = try? JSONEncoder().encode(ActionState(text: text, at: at)) {
             writeSharedFile(actionFileName, data)
         }
@@ -348,6 +374,10 @@ enum CarGroup {
     }
 
     static func lastAction(within sec: TimeInterval = 45) -> String? {
+        if let t = Store.get("widgetLastActionText"), !t.isEmpty,
+           let ats = Store.get("widgetLastActionAt"), let at = Double(ats) {
+            return Date().timeIntervalSince1970 - at <= sec ? t : nil
+        }
         if let data = readSharedFile(actionFileName),
            let st = try? JSONDecoder().decode(ActionState.self, from: data) {
             guard !st.text.isEmpty, Date().timeIntervalSince1970 - st.at <= sec else { return nil }

@@ -73,8 +73,8 @@ enum CarIntentEngine {
         snap.carName = CarGroup.carName().isEmpty
             ? (prev?.carName ?? (Store.get("carName") ?? ""))
             : CarGroup.carName()
-        // 车系 key 沿用 App 同步过来的值（小组件按它取车模侧图）
-        snap.modelKey = prev?.modelKey ?? "c211"
+        // 车系：Keychain > App Group 设置/快照（没有 App Group 时 Keychain 也能跨进程）
+        snap.modelKey = CarGroup.modelStyle(snapshot: prev)
         CarGroup.save(snap)
         return snap
     }
@@ -88,7 +88,7 @@ enum CarIntentEngine {
         let prev = CarGroup.load()
         snap.carName = (prev?.carName.isEmpty == false ? prev!.carName : CarGroup.carName())
         if snap.carName.isEmpty { snap.carName = Store.get("carName") ?? "" }
-        snap.modelKey = prev?.modelKey ?? "c211"
+        snap.modelKey = CarGroup.modelStyle(snapshot: prev)
         CarGroup.saveQuiet(snap)
         return snap
     }

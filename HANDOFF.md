@@ -1,6 +1,6 @@
 # 交接：岁岁长安 · iOS 原生版（2026-12-15）
 
-> 文档版本：2026-12-17（对应 App **1.27 / 50**）
+> 文档版本：2026-12-17（对应 App **1.28 / 51**）
 > 新会话先读这篇，再读同目录 `AGENTS.md`。读完就能干活，不用问上下文。
 
 ---
@@ -15,7 +15,7 @@ iOS 客户端是个**原生外壳**：界面用安卓那套网页（`iCar/WebUI`
 
 | 项 | 值 |
 |---|---|
-| 版本 | **1.27 (50)**（`project.yml` 四个字段一起改，`release-ios.sh` 会自动改；CarWidget 也各有一份） |
+| 版本 | **1.28 (51)**（`project.yml` 四个字段一起改，`release-ios.sh` 会自动改；CarWidget 也各有一份） |
 | 最低系统 | **iOS 16.0**（`deploymentTarget.iOS`；所有后续版本都不许上调，出包后核 Info.plist） |
 | 仓库 | `https://github.com/mu12138/icar-ios`（main，**必须公开**，见 §7） |
 | 出包落点 | `/1000/AI/icar-mod/分享/`、夸克「iOS 测试版」（ipa）；zip 流程见 §5 |
@@ -111,6 +111,12 @@ iOS 客户端是个**原生外壳**：界面用安卓那套网页（`iCar/WebUI`
 - **v1.27 (50)**：角标扩展 `<model> v<版本> g0/1 p<车系> s<车系>`（`CarGroup.widgetDebugTag()`：
   App Group 可用性、suisui.carModel 纯文本值、快照 modelKey）；`NativeBridge.updateSnapshotModel/syncWidget`
   在车系变化时 toast「已同步小组件车系 C236」；`toastJS` 统一入口。
+- **v1.28 (51)**：v1.27 真机角标显示 `c211 v1.27 g0 p- s-` —— **扩展进程 App Group 不可用**（签名没带），
+  车况是扩展自己用 Keychain token 拉接口得到的。车系改走 Keychain 跨进程：
+  `CarGroup.setCarModelStyle` 写 `Store.set(style, for: "widgetCarModel")`；`modelStyle` 优先
+  `Store.get("widgetCarModel")`；`confirmEnabled`/待确认/反馈也加 Keychain 通道；
+  `NativeBridge.syncWidget/updateSnapshotModel` 无 App Group 也先写 Keychain；
+  `CarIntentEngine` 快照 modelKey 用 `CarGroup.modelStyle`；角标加 `k<车系>`。
 
 ## 3. 目录
 
