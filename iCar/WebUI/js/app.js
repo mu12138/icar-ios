@@ -180,6 +180,11 @@ function widgetModelPush(model) {
   try { Native.widgetModel(model); } catch (e) {}
 }
 
+function widgetPaintPush(paint) {
+  if (!hasNative || typeof Native.widgetPaint !== 'function') return;
+  try { Native.widgetPaint(paint); } catch (e) {}
+}
+
 function chooseModel(key) {
   if (key === 'auto') store.del(MODEL_KEY);
   else store.set(MODEL_KEY, key);
@@ -250,6 +255,7 @@ function choosePaint(k) {
   window.CAR_PAINT = p.hex;
   if (window.vehicle3D && window.vehicle3D.applyPaint) window.vehicle3D.applyPaint(p.hex);
   renderPaintRow();
+  widgetPaintPush(p.k);
 }
 
 
@@ -2676,8 +2682,9 @@ function bindApp() {
   });
   $('model-x').addEventListener('click', () => $('model-sheet').classList.remove('show'));
   bindWidgetBg();
-  // 页面加载后把当前车系 + 二次确认开关推给原生（不依赖 kvSet 消息是否送达）
+  // 页面加载后把当前车系/车漆 + 二次确认开关推给原生（不依赖 kvSet 消息是否送达）
   try { widgetModelPush(currentModelKey()); } catch (e) {}
+  try { widgetPaintPush(paintKey()); } catch (e) {}
   try { if (hasNative && typeof Native.widgetConfirm === 'function') Native.widgetConfirm(needConfirm()); } catch (e) {}
   $('card-loc').addEventListener('click', () => {
     const t = $('loc-sub').textContent.split(' · ')[0].split(', ');

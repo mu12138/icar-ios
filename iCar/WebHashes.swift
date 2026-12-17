@@ -4,7 +4,7 @@ import Foundation
 enum WebHashes {
     static let map: [String: String] = [
         "index.html": "856b0970c2e91a3d20cf33bf39f4242720a14ffd20e8754af83e4bbed2c9bc0c",
-        "js/app.js": "9f8108799be93ddf9da08e9a79be2d3befb6e2ae993fe631aad7e3c0e7e72b08",
+        "js/app.js": "670824106db239919cb6c514d8987cd55ccd53f5c585fe1b653a7d76a0382b54",
         "js/viewer3d.js": "752c7b70fb4a14b180e44e31868f8a3a7123be3c411fc6e4e75b9f73d48922c8",
         "js/overlay.js": "19c3bf575bae8adbcb9862c63e24eec089163f6a85178880a739d4d3bded951f",
         "css/app.css": "524a5c4efd9b9b4b640396853ac3fc01399090828eaba7aae361b1b909f8a5d5",

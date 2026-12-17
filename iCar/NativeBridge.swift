@@ -79,6 +79,7 @@ final class NativeBridge: NSObject {
         kvGet:    function (k) { return call('kvGet', [k]); },
         kvSet:    function (k, v) { send('kvSet', [k, v]); },
         widgetModel: function (model) { send('widgetModel', [model]); },
+        widgetPaint: function (paint) { send('widgetPaint', [paint]); },
         setWidgetBg: function (dataUrl) { send('setWidgetBg', [dataUrl]); },
         clearWidgetBg: function () { send('clearWidgetBg', []); },
         widgetConfirm: function (on) { send('widgetConfirm', [on ? '1' : '0']); },
@@ -193,8 +194,13 @@ final class NativeBridge: NSObject {
             DebugLog.shared.add("小组件二次确认=\(on != "0" ? "1" : "0")")
             return
         case "widgetModel":
-            // 网页换车模/车系后，把当前车系 key 写进共享设置 + 快照（小组件按它取侧图）
+            // 网页换车模/车系后，把当前车系 key 写进 Keychain + 共享设置 + 快照（小组件按它取侧图）
             updateSnapshotModel(args.first as? String ?? "")
+            return
+        case "widgetPaint":
+            // 网页换车漆后，把车漆 key 写进 Keychain（签名没 App Group 也能到小组件）
+            let p = CarGroup.resolvePaint(args.first as? String ?? "")
+            if CarGroup.setCarPaint(p) { toastJS("已同步小组件车漆 \(p)") }
             return
         case "setWidgetBg":
             // 网页裁好的空白桌面截图区域（data:image/jpeg;base64,...），存 App Group 当小组件背景
@@ -433,8 +439,10 @@ final class NativeBridge: NSObject {
     private func syncWidget(_ payload: [String: Any]) {
         let m = CarGroup.resolveModel(seriesCode: Store.get("seriesCode") ?? "",
                                       saved: kvValue("icar.carModel"))
-        // 车系先写 Keychain（没有 App Group 签名时只有它能跨进程；小组件进程读得到 token 就能读它）
+        // 车系/车漆先写 Keychain（没有 App Group 签名时只有它能跨进程；小组件进程读得到 token 就能读它）
         if CarGroup.setCarModelStyle(m) { toastJS("已同步小组件车系 \(m)") }
+        let paint = CarGroup.resolvePaint(kvValue("icar.paint"))
+        if CarGroup.setCarPaint(paint) { toastJS("已同步小组件车漆 \(paint)") }
         guard CarGroup.available else { warnWidgetGroupOnce(); return }
         var s = CarGroup.Snapshot(payload: payload)
         let custom = kvValue("icar.carName").trimmingCharacters(in: .whitespacesAndNewlines)
@@ -467,6 +475,8 @@ final class NativeBridge: NSObject {
         CarGroup.setConfirmEnabled(kvValue("icar.confirm") != "0")
         let saved = kvValue("icar.carModel")
         if !saved.isEmpty { updateSnapshotModel(saved) }
+        let paint = CarGroup.resolvePaint(kvValue("icar.paint"))
+        if CarGroup.setCarPaint(paint) { toastJS("已同步小组件车漆 \(paint)") }
     }
 
     private func statusPayload(_ d: [String: Any]) -> [String: Any] {

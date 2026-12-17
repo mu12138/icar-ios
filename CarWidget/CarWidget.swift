@@ -10,8 +10,9 @@ struct CarStatusEntry: TimelineEntry {
     let snap: CarGroup.Snapshot?
     let available: Bool
     var action: String? = nil
-    // 小组件车模样式 key 在 extension 里解析好放进 entry；视图渲染时不再读 App Group
+    // 小组件车模/车漆在 extension 里解析好放进 entry；视图渲染时不再读 App Group
     var model: String = "c211"
+    var paint: String = "white"
     // 假透明壁纸裁切块（没有就是 nil，用玻璃背景）
     var bgData: Data? = nil
     // 待确认的指令（小组件二次确认条）
@@ -31,7 +32,7 @@ private func carStatusPlaceholderEntry() -> CarStatusEntry {
     s.range = 420
     s.odo = 12345
     s.modelKey = "c211"
-    return CarStatusEntry(date: Date(), snap: s, available: true, model: "c211")
+    return CarStatusEntry(date: Date(), snap: s, available: true, model: "c211", paint: "white")
 }
 
 /// 车况小组件 TimelineProvider
@@ -41,8 +42,9 @@ struct CarStatusProvider: TimelineProvider {
     func getSnapshot(in context: Context, completion: @escaping (CarStatusEntry) -> Void) {
         let snap = CarGroup.load()
         let model = CarGroup.modelStyle(snapshot: snap)
+        let paint = CarGroup.carPaint()
         completion(CarStatusEntry(date: Date(), snap: snap, available: CarGroup.available,
-                                  model: model,
+                                  model: model, paint: paint,
                                   bgData: CarGroup.widgetBackgroundData(),
                                   pending: CarGroup.pendingConfirm(),
                                   debugTag: CarGroup.widgetDebugTag()))
@@ -56,27 +58,28 @@ struct CarStatusProvider: TimelineProvider {
             if stale && CarIntentEngine.loggedIn() {
                 if let fresh = try? await CarIntentEngine.refreshSnapshotQuiet() { snap = fresh }
             }
-            // 拉完车况再解析车模样式，避免用刷新前的旧值
+            // 拉完车况再解析车模/车漆，避免用刷新前的旧值
             let model = CarGroup.modelStyle(snapshot: snap)
+            let paint = CarGroup.carPaint()
             let bg = CarGroup.widgetBackgroundData()
             let action = CarGroup.lastAction()
             let pending = CarGroup.pendingConfirm()
             let dbg = CarGroup.widgetDebugTag()
             let entry = CarStatusEntry(date: Date(), snap: snap, available: CarGroup.available,
-                                       action: action, model: model,
+                                       action: action, model: model, paint: paint,
                                        bgData: bg, pending: pending, debugTag: dbg)
             var entries = [entry]
             if action != nil {
                 // 45 秒后把操作反馈条去掉（不用等人点开 App）
                 entries.append(CarStatusEntry(date: Date().addingTimeInterval(45), snap: snap,
                                               available: CarGroup.available, action: nil,
-                                              model: model, bgData: bg, pending: pending, debugTag: dbg))
+                                              model: model, paint: paint, bgData: bg, pending: pending, debugTag: dbg))
             }
             if pending != nil {
                 // 90 秒没确认就当过期，把确认条收掉
                 entries.append(CarStatusEntry(date: Date().addingTimeInterval(90), snap: snap,
                                               available: CarGroup.available, action: nil,
-                                              model: model, bgData: bg, pending: nil, debugTag: dbg))
+                                              model: model, paint: paint, bgData: bg, pending: nil, debugTag: dbg))
             }
             completion(Timeline(entries: entries, policy: .after(Date().addingTimeInterval(15 * 60))))
         }
@@ -211,7 +214,7 @@ struct CarStatusEntryView: View {
                 }
                 HStack {
                     Spacer(minLength: 0)
-                    carImage(entry.model)
+                    carImage(entry.model, entry.paint)
                         .frame(width: 165, height: 112)
                 }
             }
@@ -298,11 +301,11 @@ struct CarStatusEntryView: View {
         }
     }
 
-    // MARK: 车模（按车模样式 key 取固定侧图）
+    // MARK: 车模（按车型 + 车漆取预渲染图）
 
     @ViewBuilder
-    private func carImage(_ model: String) -> some View {
-        if let ui = Self.carImage(model: model) {
+    private func carImage(_ model: String, _ paint: String) -> some View {
+        if let ui = Self.carImage(model: model, paint: paint) {
             Image(uiImage: ui)
                 .resizable()
                 .scaledToFit()
@@ -311,9 +314,9 @@ struct CarStatusEntryView: View {
         }
     }
 
-    /// 小组件车图是 appex 资源目录里的每车型一张固定侧图（Assets.xcassets/<model>）
-    static func carImage(model: String) -> UIImage? {
-        UIImage(named: model)
+    /// 小组件车图：appex 资源目录里的 <model>_<paint>（13 车型 × 6 车漆），没有就退回 <model>（白漆）
+    static func carImage(model: String, paint: String) -> UIImage? {
+        UIImage(named: "\(model)_\(paint)") ?? UIImage(named: model)
     }
 
     // MARK: 底部四个按钮：解锁 / 锁车 / 空调 / 启动（同安卓 CMDS）

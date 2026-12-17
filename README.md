@@ -19,6 +19,17 @@ SwiftUI 写的车控 App，界面用 iOS 原生毛玻璃材质（`.ultraThinMate
 
 ## 更新记录
 
+### v1.29 (52)
+- **恢复小组件车漆同步（全自动跟随 App，无设置界面）**：
+  - 车漆走 Keychain `widgetCarPaint`（无 App Group 也能跨进程）+ 共享设置 `carPaint`；
+    App 换车漆（`choosePaint`）、页面加载、车况同步/回前台都会调 `Native.widgetPaint` 写入；
+  - 小组件 `CarGroup.carPaint()` 读取顺序：Keychain → 设置 → white；
+  - 车图恢复 13 车型 × 6 车漆：`gen-widget-cars.js` 重新生成 78 张组合图 + 13 张
+    `<model>` 白漆兜底，全部放进 appex 的 `Assets.xcassets`（共 91 个 imageset）；
+  - 小组件 `carImage` 取 `<model>_<paint>`，找不到退回 `<model>`；
+  - 角标改为 `k<车型>_<车漆>`（例：`c281_p v1.29 g0 p- s- kc281_p_blue`）。
+- 车模仍走 Keychain `widgetCarModel`（v1.28 的通道已真机确认生效）。
+
 ### v1.28 (51)
 - **小组件角标给出答案：`g0`** —— 扩展进程读不到 App Group（用户签名没带这个能力；车况还是好的，因为扩展是
   自己拿 Keychain 里的 token 拉接口）。于是车系改走 **Keychain 跨进程**：

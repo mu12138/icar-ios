@@ -3,7 +3,7 @@
 // 让小组件和 App 内 3D 车模的车型/视角/车漆保持一致。
 //
 // 用法：node scripts/gen-widget-cars.js [--model c211] [--out DIR]
-//   默认输出到 CarWidget/Assets.xcassets/<model>.imageset/<model>.png（appex 资源目录，每个车型一张固定白漆侧图）
+//   默认输出到 CarWidget/Assets.xcassets/<model>_<paint>.imageset（及 <model> 白漆兜底，appex 资源目录，13 车型 × 6 车漆）
 //   --model  只渲染一个车型（调试用）
 //   --out    输出到别的目录（调试用，不动仓库）
 //
@@ -106,17 +106,19 @@ root_json = os.path.join(out, 'Contents.json')
 if not os.path.exists(root_json):
     with open(root_json, 'w') as fh:
         json.dump({'info': {'author': 'xcode', 'version': 1}}, fh)
+def put(name, im):
+    iset = os.path.join(out, name + '.imageset')
+    os.makedirs(iset, exist_ok=True)
+    im.save(os.path.join(iset, name + '.png'), 'PNG')
+    with open(os.path.join(iset, 'Contents.json'), 'w') as fh:
+        json.dump({'images': [{'idiom': 'universal', 'filename': name + '.png', 'scale': '1x'}],
+                   'info': {'author': 'xcode', 'version': 1}}, fh)
 for f in files:
     name = os.path.basename(f)[:-4]
-    if not name.endswith('_white'):
-        continue
-    model = name[:-6]
-    iset = os.path.join(out, model + '.imageset')
-    os.makedirs(iset, exist_ok=True)
-    Image.open(f).crop(box).save(os.path.join(iset, model + '.png'), 'PNG')
-    with open(os.path.join(iset, 'Contents.json'), 'w') as fh:
-        json.dump({'images': [{'idiom': 'universal', 'filename': model + '.png', 'scale': '1x'}],
-                   'info': {'author': 'xcode', 'version': 1}}, fh)
+    im = Image.open(f).crop(box)
+    put(name, im)
+    if name.endswith('_white'):
+        put(name[:-6], im)   # 旧命名兜底：<model>.png = 白漆
 print('cropped: %d files, box=%s' % (len(files), box))
 `;
   const r = require('child_process').spawnSync('python3', ['-c', py, RAW, OUT], { stdio: 'inherit' });
@@ -209,18 +211,19 @@ print('cropped: %d files, box=%s' % (len(files), box))
       if (!ready) throw new Error(`${m.key} 模型加载超时`);
       await sleep(900);   // 等环境和贴图首帧稳定
 
-      // 小组件车模是每个车型一张固定侧图（白漆），不再生成 13×6 车漆组合
-      const p = PAINTS.find(x => x.k === 'white') || PAINTS[0];
-      const dataUrl = await evaluate(`(function(){
-        const v = window.vehicle3D;
-        v.applyPaint('${p.hex}');
-        v.renderer.render(v.scene, v.camera);
-        return v.canvas.toDataURL('image/png');
-      })()`);
-      const b64 = String(dataUrl).split(',')[1];
-      if (!b64) throw new Error(`${m.key}_${p.k} 渲染结果为空`);
-      fs.writeFileSync(path.join(RAW, `${m.key}_white.png`), Buffer.from(b64, 'base64'));
-      console.log(`${m.key}_white`);
+      for (const p of PAINTS) {
+        // 必须在同一次 evaluate 里 render 完立刻取图：WebGL 画布默认不保留上一帧
+        const dataUrl = await evaluate(`(function(){
+          const v = window.vehicle3D;
+          v.applyPaint('${p.hex}');
+          v.renderer.render(v.scene, v.camera);
+          return v.canvas.toDataURL('image/png');
+        })()`);
+        const b64 = String(dataUrl).split(',')[1];
+        if (!b64) throw new Error(`${m.key}_${p.k} 渲染结果为空`);
+        fs.writeFileSync(path.join(RAW, `${m.key}_${p.k}.png`), Buffer.from(b64, 'base64'));
+        console.log(`${m.key}_${p.k}`);
+      }
     }
     cropAndWrite();
   } catch (e) {

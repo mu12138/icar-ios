@@ -1,6 +1,6 @@
 # 交接：岁岁长安 · iOS 原生版（2026-12-15）
 
-> 文档版本：2026-12-17（对应 App **1.28 / 51**）
+> 文档版本：2026-12-17（对应 App **1.29 / 52**）
 > 新会话先读这篇，再读同目录 `AGENTS.md`。读完就能干活，不用问上下文。
 
 ---
@@ -15,7 +15,7 @@ iOS 客户端是个**原生外壳**：界面用安卓那套网页（`iCar/WebUI`
 
 | 项 | 值 |
 |---|---|
-| 版本 | **1.28 (51)**（`project.yml` 四个字段一起改，`release-ios.sh` 会自动改；CarWidget 也各有一份） |
+| 版本 | **1.29 (52)**（`project.yml` 四个字段一起改，`release-ios.sh` 会自动改；CarWidget 也各有一份） |
 | 最低系统 | **iOS 16.0**（`deploymentTarget.iOS`；所有后续版本都不许上调，出包后核 Info.plist） |
 | 仓库 | `https://github.com/mu12138/icar-ios`（main，**必须公开**，见 §7） |
 | 出包落点 | `/1000/AI/icar-mod/分享/`、夸克「iOS 测试版」（ipa）；zip 流程见 §5 |
@@ -117,6 +117,12 @@ iOS 客户端是个**原生外壳**：界面用安卓那套网页（`iCar/WebUI`
   `Store.get("widgetCarModel")`；`confirmEnabled`/待确认/反馈也加 Keychain 通道；
   `NativeBridge.syncWidget/updateSnapshotModel` 无 App Group 也先写 Keychain；
   `CarIntentEngine` 快照 modelKey 用 `CarGroup.modelStyle`；角标加 `k<车系>`。
+- **v1.29 (52)**：恢复车漆同步（无设置界面，自动跟 App）：Keychain `widgetCarPaint` + `Settings.carPaint`；
+  `CarGroup.paintKeys/resolvePaint/carPaint/setCarPaint`；`NativeBridge` 新增 `widgetPaint` 桥与
+  `syncWidget/syncWidgetAppearanceFromStore` 写车漆并 toast；网页 `choosePaint`/页面加载调
+  `Native.widgetPaint`；`gen-widget-cars.js` 恢复 13×6 生成并把 78 组合 + 13 `<model>` 兜底写进
+  `CarWidget/Assets.xcassets`（91 imageset）；widget `carImage(model,paint)` 取 `<model>_<paint>`；
+  角标 `k<车型>_<车漆>`。真机确认 v1.28 车模 Keychain 通道生效（角标 kc281_p）。
 
 ## 3. 目录
 

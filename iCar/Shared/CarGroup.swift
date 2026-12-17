@@ -43,11 +43,14 @@ enum CarGroup {
         var carModelStyle: String = ""
         /// 小组件按钮二次确认（默认开）
         var widgetConfirm: Bool = true
+        /// 车漆 key（white/silver/grey/black/red/blue；nil=还没写过）
+        var carPaint: String? = nil
 
         init() {}
-        init(carModelStyle: String = "", widgetConfirm: Bool = true) {
+        init(carModelStyle: String = "", widgetConfirm: Bool = true, carPaint: String? = nil) {
             self.carModelStyle = carModelStyle
             self.widgetConfirm = widgetConfirm
+            self.carPaint = carPaint
         }
     }
 
@@ -98,8 +101,9 @@ enum CarGroup {
            let t = String(data: d, encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines),
            !t.isEmpty { p = t }
         let s = load()?.modelKey ?? "-"
-        let k = Store.get("widgetCarModel") ?? "-"
-        return "\(g) p\(p) s\(s) k\(k.isEmpty ? "-" : k)"
+        let km = Store.get("widgetCarModel") ?? "-"
+        let kp = Store.get("widgetCarPaint") ?? "-"
+        return "\(g) p\(p) s\(s) k\(km.isEmpty ? "-" : km)_\(kp.isEmpty ? "-" : kp)"
     }
 
     /// App 换车系/车模时把当前车系 key 写进 Keychain + 纯文本文件 + 共享设置；变了才刷新
@@ -113,6 +117,37 @@ enum CarGroup {
         var changed = kcOld != style
         if s.carModelStyle != style {
             s.carModelStyle = style
+            if saveSettings(s) { changed = true }
+        }
+        return changed
+    }
+
+    // MARK: 车漆（和车模一样：Keychain 优先，其次共享设置，再 white）
+
+    static let paintKeys = ["white", "silver", "grey", "black", "red", "blue"]
+
+    static func resolvePaint(_ saved: String) -> String {
+        let v = saved.trimmingCharacters(in: .whitespaces).lowercased()
+        return paintKeys.contains(v) ? v : "white"
+    }
+
+    /// 小组件车漆：Keychain widgetCarPaint（没有 App Group 时也能跨进程）→ 共享设置 carPaint → white
+    static func carPaint() -> String {
+        if let k = Store.get("widgetCarPaint"), paintKeys.contains(k) { return k }
+        if let k = loadSettings().carPaint, paintKeys.contains(k) { return k }
+        return "white"
+    }
+
+    /// App 换车漆时写入 Keychain + 共享设置；变了才刷新
+    @discardableResult
+    static func setCarPaint(_ paint: String) -> Bool {
+        let p = resolvePaint(paint)
+        let kcOld = Store.get("widgetCarPaint") ?? ""
+        if kcOld != p { Store.set(p, for: "widgetCarPaint") }
+        var s = loadSettings()
+        var changed = kcOld != p
+        if s.carPaint != p {
+            s.carPaint = p
             if saveSettings(s) { changed = true }
         }
         return changed
