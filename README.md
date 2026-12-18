@@ -19,6 +19,16 @@ SwiftUI 写的车控 App，界面用 iOS 原生毛玻璃材质（`.ultraThinMate
 
 ## 更新记录
 
+### v1.31 (54)
+- **新增「点击震动」和「操作提示音」开关**（设置 → 操作与反馈，默认都开）：
+  - 点击震动（`icar.haptic`）：点按钮、快捷指令、设置行时轻震一下；指令成功 / 失败再给不同的触感
+    （`UINotificationFeedbackGenerator` 的 success / error，普通点击 `UIImpactFeedbackGenerator` light）。
+  - 操作提示音（`icar.sound`）：指令下发成功 / 失败时响一声（成功上行两音、失败下行两音；运行时合成 WAV，
+    不依赖音频文件）；`AVAudioSession` 用 `.ambient`，跟随静音键，不打断正在播放的音乐。
+  - `toast()` 成功 / 失败自动触发触感 + 提示音；打开开关时立刻示范一次；可点元素用 `pointerdown` 事件委托统一轻震。
+  - 原生新增 `iCar/Feedback.swift`，桥新增 `Native.haptic(kind)` / `Native.sound(kind)`。
+  - `scripts/check-web.js` 补了 5 条断言（两个开关默认开、toast 触发、关开关后不触发），全过。
+
 ### v1.30 (53)
 - **删掉小组件车模右下角的诊断小字**（`debugTag` 字段与 `CarGroup.widgetDebugTag()` 一并移除）。
 - **新增「小组件按钮二次确认」开关**：设置 → 操作与反馈 → 小组件按钮二次确认（默认开）；

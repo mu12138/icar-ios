@@ -51,7 +51,9 @@ const MOCK = `(function(){
     air(t, a, b, id){ cb(id, false, 'mock'); }, airOff(id){ cb(id, false, 'mock'); },
     pinCode(){ return ''; }, setPinCode(){}, openMap(){},
     notifySeen(){}, clearBg(){}, rawStatus(id){ cb(id, true, JSON.stringify(STATUS)); },
-    acDiag(){ return 'mock'; }, deletePhoto(id, n, t, cbId){ cb(cbId, true, ''); }
+    acDiag(){ return 'mock'; }, deletePhoto(id, n, t, cbId){ cb(cbId, true, ''); },
+    haptic(k){ (window.__fx = window.__fx || []).push('h:' + k); },
+    sound(k){ (window.__fx = window.__fx || []).push('s:' + k); }
   };
 })();`;
 
@@ -186,6 +188,39 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       if (!el) return 'no-more';
       return el.innerText.indexOf('本地') < 0 && el.innerText.indexOf('车端升数') < 0 && el.innerText.indexOf('服务器数据') < 0;
     })()`, v => v === true);
+
+    // 触感 / 提示音开关 + toast 桥
+    await check('有「点击震动」开关（默认开）', `(function(){
+      const r = document.querySelector('.set-row[data-k="haptic"]');
+      return !!r && r.querySelector('.switch').classList.contains('on');
+    })()`, v => v === true);
+    await check('有「操作提示音」开关（默认开）', `(function(){
+      const r = document.querySelector('.set-row[data-k="sound"]');
+      return !!r && r.querySelector('.switch').classList.contains('on');
+    })()`, v => v === true);
+    await check('成功/失败 toast 触发触感与提示音', `(function(){
+      window.__fx = [];
+      toast('a', 'ok'); toast('b', 'err');
+      return window.__fx.join(',');
+    })()`, v => v === 'h:success,s:ok,h:error,s:err');
+    await check('关掉震动后只剩提示音', `(function(){
+      document.querySelector('.set-row[data-k="haptic"]').click();
+      window.__fx = [];
+      toast('a', 'ok');
+      return window.__fx.join(',');
+    })()`, v => v === 's:ok');
+    await check('关掉提示音后都不触发', `(function(){
+      document.querySelector('.set-row[data-k="sound"]').click();
+      window.__fx = [];
+      toast('a', 'err');
+      return window.__fx.join(',');
+    })()`, v => v === '');
+    await check('只开震动时失败 toast 走 error 触感', `(function(){
+      document.querySelector('.set-row[data-k="haptic"]').click();   // 重新打开（同时给一次示范轻震）
+      window.__fx = [];
+      toast('a', 'err');
+      return window.__fx.join(',');
+    })()`, v => v === 'h:error');
 
     const shot = await send('Page.captureScreenshot', { format: 'png' });
     fs.writeFileSync(SHOT, Buffer.from(shot.data, 'base64'));

@@ -1,6 +1,6 @@
 # 岁岁长安 · iOS 版（新会话从这里接手）
 
-> **先读 `HANDOFF.md`（2026-12-17，当前 1.30 / 53）**，再读本文件。
+> **先读 `HANDOFF.md`（2026-12-18，当前 1.31 / 54）**，再读本文件。
 > 更新历史在 `README.md`「更新记录」。本文件只留长期规则与文件地图。
 
 ## 一句话
@@ -17,13 +17,13 @@ iOS 原生 Swift 外壳（WKWebView + 本机 HTTP 服务）套安卓同款网页
 
 ## 当前版本
 
-`1.30 (53)`。改动必须升版本号，`project.yml` 四个字段一起改（`release-ios.sh <版本>` 会改）：
+`1.31 (54)`。改动必须升版本号，`project.yml` 四个字段一起改（`release-ios.sh <版本>` 会改）：
 `MARKETING_VERSION` / `CURRENT_PROJECT_VERSION` / `CFBundleShortVersionString` / `CFBundleVersion`（App 与 CarWidget 各一份）。
 最低系统固定 **iOS 16.0**（别上调；iOS 17+ API 必须 `if #available(iOS 17.0, *)`）。
 
 ## 发布（2026-12 用户改规）
 
-- 出包：`SKIP_QUARK=1 ./release-ios.sh 1.31`（升版本 → commit → push → Actions → 下载 ipa 到 `分享/` + GitHub Release）
+- 出包：`SKIP_QUARK=1 ./release-ios.sh 1.32`（升版本 → commit → push → Actions → 下载 ipa 到 `分享/` + GitHub Release）
   - **默认不传夸克**；只有用户明确说「传夸克」才手动 cp 过去。
   - push 偶发 GnuTLS 失败：`git -c http.version=HTTP/1.1 push origin main` 重试；脚本中途退出时手动 push + `gh run download` + `gh release create/upload`（资产名固定 `iCar-unsigned.ipa`）。
 - 更新提示（用户说才推）：`./push-update.sh <版本> <build> "说明"`；**下载链接不传默认网盘 `https://pan.quark.cn/s/99af162ad542`**，用户明确说换链接才传 URL。
@@ -43,6 +43,9 @@ iOS 原生 Swift 外壳（WKWebView + 本机 HTTP 服务）套安卓同款网页
 - 改 `iCar/WebUI` 任何文件后必须 `python3 scripts/gen-web-hashes.py`，否则 WebHashes 不一致会触发防篡改拦控车。
 - 3D 车模必须走 `CarWebServer`（不能用 file://）；车型选择缩略图 base64 内嵌在 `app.js` 的 `MODEL_THUMBS`。
 - 小组件布局/颜色改动后要检查 `CarStatusEntryView` 与 `CarQuickEntryView` 两处及白色调色板。
+- 触感/提示音：设置 → 操作与反馈的「点击震动」「操作提示音」（默认开）存 `icar.haptic` / `icar.sound`（网页层判断开关）；
+  原生 `iCar/Feedback.swift` 负责 `Native.haptic(kind)` / `Native.sound(kind)`：触感走 Taptic Engine 反馈生成器，
+  提示音用 AVAudioPlayer 播运行时合成 WAV，`AVAudioSession .ambient`（跟随静音键、不打断音乐）。改 toast 成功/失败会联动双侧反馈。
 - 不要改私有仓库 `icar-mod` 可见性；不要外泄 Android keystore；ios 仓库必须保持公开（更新提示用 raw/jsDelivr）。
 - 新会话改完记得写 README 更新记录 + 升版本；不要把临时文件散在 /1000/AI 根目录（按主题子目录，统一 1001:1001）。
 
@@ -50,7 +53,8 @@ iOS 原生 Swift 外壳（WKWebView + 本机 HTTP 服务）套安卓同款网页
 
 - `CarWidget/CarWidget.swift`：2 个小组件、时间线条目、3 套背景、确认覆盖层
 - `CarWidget/Assets.xcassets`：车图；`scripts/gen-widget-cars.js`
-- `iCar/NativeBridge.swift`：JS 桥（status→syncWidget、widgetModel/widgetPaint/widgetBackdrop/widgetConfirm、exec/air、kv、日志）
+- `iCar/NativeBridge.swift`：JS 桥（status→syncWidget、widgetModel/widgetPaint/widgetBackdrop/widgetConfirm、haptic/sound、exec/air、kv、日志）
+- `iCar/Feedback.swift`：触感 + 提示音（UINotification/ImpactFeedbackGenerator、AVAudioPlayer 合成 WAV）
 - `iCar/Shared/CarGroup.swift`：共享数据（Keychain 优先 + App Group .bin 兜底）、设置、快照、待确认、反馈
 - `iCar/Shared/CarIntents.swift`：小组件按钮 Intent + 快捷指令；`CarIntentEngine.swift`：请求/快速下发/快照刷新
 - `iCar/WebUI/`：index.html / css/app.css / js/app.js / 3D 车模与缩略图；`scripts/check-web.js` 自检

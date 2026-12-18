@@ -364,6 +364,43 @@ function toast(msg, type) {
   t.className = 'toast show' + (type ? ' ' + type : '');
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => { t.className = 'toast'; }, 2200);
+  // 操作结果反馈：成功 / 失败各自的触感 + 提示音（开关在 设置 → 操作与反馈）
+  if (type === 'ok') { haptic('success'); sound('ok'); }
+  else if (type === 'err') { haptic('error'); sound('err'); }
+}
+
+// ---------------- 触感 / 提示音 ----------------
+// 走原生桥：震动 = Taptic Engine 触感，提示音 = App 内合成短音（遵循静音键）
+const HAPTIC_KEY = 'icar.haptic';
+const SOUND_KEY = 'icar.sound';
+
+function hapticOn() { return store.get(HAPTIC_KEY, '1') !== '0'; }
+function soundOn() { return store.get(SOUND_KEY, '1') !== '0'; }
+
+function haptic(kind) {
+  if (!hapticOn() || !hasNative) return;
+  try { if (typeof Native.haptic === 'function') Native.haptic(kind || 'light'); } catch (e) {}
+}
+
+function sound(kind) {
+  if (!soundOn() || !hasNative) return;
+  try { if (typeof Native.sound === 'function') Native.sound(kind || 'ok'); } catch (e) {}
+}
+
+/** 可点元素按下时统一轻震一下（跟安卓的点击震动一样，用事件委托，不用每个按钮单独绑） */
+function bindHaptic() {
+  const SEL = '.act, .cmd-row, .set-row, .chip, .th-btn, .sg, .paint, .mtile.wide, ' +
+              '.trip-item, .pk-row, .ac-power, .sheet-x, .go, .th-pick, .tool, .mbtn, .tab, button';
+  let last = 0;
+  document.addEventListener('pointerdown', e => {
+    const t = e.target && e.target.closest && e.target.closest(SEL);
+    if (!t) return;
+    if (t.disabled || t.classList.contains('off')) return;
+    const now = Date.now();
+    if (now - last < 60) return;          // 连点别震成一串
+    last = now;
+    haptic('light');
+  }, { passive: true });
 }
 
 // ---------------- 设置：二次确认 / 首页功能开关 ----------------
@@ -405,6 +442,9 @@ function toggleSetting(row) {
   if (k === 'widgetConfirm' && hasNative) {
     try { if (typeof Native.widgetConfirm === 'function') Native.widgetConfirm(next); } catch (e) {}
   }
+  // 打开震动/声音开关时立刻给一次示范反馈，能直接确认它生效了
+  if (next && k === 'haptic') haptic('light');
+  if (next && k === 'sound') sound('ok');
   paintSwitches();
   applyVisibility();
   // 刚打开的功能，顺手把数据拉一次
@@ -3284,6 +3324,7 @@ applyTheme();
   watchSheetScroll();
   bindTheme();
   bindConfirm();
+  bindHaptic();
   paintSwitches();
   applyVisibility();
   bindPano();

@@ -99,6 +99,8 @@ final class NativeBridge: NSObject {
         ntfOpen:  function () { send('ntfOpen', []); },
         ntfCopyCmd: function (c) { send('ntfCopyCmd', [c]); },
         toast:    function (t) { send('toast', [t]); },
+        haptic:   function (k) { send('haptic', [k || 'light']); },
+        sound:    function (k) { send('sound', [k || 'ok']); },
         openUrl:  function (u) { send('openUrl', [u]); },
         openMap:  function (la, ln) { send('openMap', [la, ln]); },
         openAppSettings: function () { send('openAppSettings', []); },
@@ -391,6 +393,12 @@ final class NativeBridge: NSObject {
             }
         case "toast":
             break   // 网页自己有提示条，不再叠一层系统 toast
+        case "haptic":
+            // 触感反馈：light=轻点，success/error=操作成功/失败（网页按开关决定发不发）
+            Feedback.haptic(args.first as? String ?? "light")
+        case "sound":
+            // 提示音：ok/err，遵循静音键（网页按开关决定发不发）
+            Feedback.sound(args.first as? String ?? "ok")
         case "keepAlive":
             let on = (args.first as? NSNumber)?.boolValue ?? false
             kvSet("icar.keep", on ? "1" : "0")

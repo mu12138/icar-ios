@@ -1,6 +1,6 @@
-# 交接：岁岁长安 · iOS 原生版（2026-12-17）
+# 交接：岁岁长安 · iOS 原生版（2026-12-18）
 
-> 当前版本：**1.30 (53)** ｜ 最低系统：**iOS 16.0** ｜ 仓库：`https://github.com/mu12138/icar-ios`（main，公开）
+> 当前版本：**1.31 (54)** ｜ 最低系统：**iOS 16.0** ｜ 仓库：`https://github.com/mu12138/icar-ios`（main，公开）
 > 新会话先读这篇，再读同目录 `AGENTS.md`。用户沟通要短：先结论后证据。
 > 更新日志（每个版本的改动）在 `README.md` 的「更新记录」，本文件只记**当前状态 + 接手须知**。
 
@@ -15,10 +15,10 @@ iOS 客户端 = 原生 Swift 外壳（WKWebView）套安卓同款网页界面（
 
 | 项 | 值 |
 |---|---|
-| 当前版本 | **1.30 (53)**（`project.yml` 四个字段一起改，`release-ios.sh` 自动改） |
-| 最新 ipa | `/1000/AI/icar-mod/分享/岁岁长安-iOS原生-v1.30-unsigned.ipa` |
-| GitHub Release | `v1.30`（资产名固定 `iCar-unsigned.ipa`） |
-| 更新提示 `update/version.json` | `code=53`、`version=1.30`，note=「小组件车模车漆颜色同步，新增小组件二次确认开关，小组件背景颜色可选」 |
+| 当前版本 | **1.31 (54)**（`project.yml` 四个字段一起改，`release-ios.sh` 自动改） |
+| 最新 ipa | `/1000/AI/icar-mod/分享/岁岁长安-iOS原生-v1.31-unsigned.ipa` |
+| GitHub Release | `v1.31`（资产名固定 `iCar-unsigned.ipa`） |
+| 更新提示 `update/version.json` | 最新线上仍是 `code=53`、`version=1.30`（note=「小组件车模车漆颜色同步，新增小组件二次确认开关，小组件背景颜色可选」）；**v1.31 的更新提示还没推**，用户说推才推 |
 | 更新提示下载链接 | **固定网盘** `https://pan.quark.cn/s/99af162ad542`（用户定规：没说换链接就是它，别改成 GitHub） |
 | 公告 notice | 保留原防倒卖公告（跳作者抖音） |
 | 构建上传 | **不再自动传夸克**（用户要求）；出包用 `SKIP_QUARK=1 ./release-ios.sh <版本>`；ipa 只进 `分享/` + GitHub Release |
@@ -61,6 +61,18 @@ iOS 客户端 = 原生 Swift 外壳（WKWebView）套安卓同款网页界面（
   车图带阴影）。车况与快捷控车都生效。存 Keychain `widgetBackdrop` + `Settings.backdrop`。
 - 角标诊断字体已删（v1.30 起小组件不再显示调试小字）。
 
+### 3.3 v1.31 新增（2026-12-18，触感 + 提示音）
+- 设置 → 操作与反馈新增两个开关（默认都开，键 `icar.haptic` / `icar.sound`，只存在 App 本地网页偏好）：
+  - **点击震动**：可点元素 `pointerdown` 委托轻震（`haptic('light')`）；指令成功 / 失败分别走 success / error 触感。
+  - **操作提示音**：指令成功 / 失败响一声（`sound('ok')` / `sound('err')`）；`AVAudioSession` 用 `.ambient`，**跟随静音键**，
+    不打断其它音乐。
+- 网页 `toast(msg,'ok'|'err')` 自动触发触感 + 提示音；打开开关时立刻示范一次。
+- 原生新增 `iCar/Feedback.swift`（`UINotificationFeedbackGenerator` / `UIImpactFeedbackGenerator` +
+  `AVAudioPlayer` 播放运行时合成的 44.1kHz/16-bit 单声道 WAV：ok 上行两音 784→1175Hz，err 下行两音 392→294Hz）。
+  桥新增 `Native.haptic(kind)` / `Native.sound(kind)`（shim → `handle` case `haptic`/`sound`）。
+- `scripts/check-web.js` 的 mock 记录 `haptic/sound` 调用，新增 5 条断言全过。
+- 其余小组件/网页逻辑未动。
+
 ## 4. 关键文件
 
 ```
@@ -83,6 +95,7 @@ ios-native/
 ├─ iCar/
 │  ├─ iCarApp.swift / RootView.swift / WebUIView.swift
 │  ├─ NativeBridge.swift       # JS 桥：kvSet/kvGet、status→syncWidget、widgetModel/widgetPaint/widgetBackdrop、widgetConfirm、exec…
+│  ├─ Feedback.swift           # 触感（UINotificationFeedbackGenerator / UIImpact…）+ 提示音（AVAudioPlayer 合成 WAV，.ambient）
 │  ├─ CarWebServer.swift       # 本机 HTTP 服务（WebUI + CarWeb/3D）
 │  ├─ Shared/CarGroup.swift    # App↔小组件数据：App Group 文件(.bin) + Keychain 双通道、Settings、快照、待确认…
 │  ├─ Shared/CarIntents.swift  # WidgetCommandIntent / ConfirmWidgetCommandIntent / 取消 + Siri 快捷指令
@@ -95,7 +108,7 @@ ios-native/
 
 ```bash
 cd /1000/AI/icar-mod/ios-native
-SKIP_QUARK=1 ./release-ios.sh 1.31      # 自动改版本号+1 build、commit、push、等 CI、下载 ipa 到 分享/、建 Release
+SKIP_QUARK=1 ./release-ios.sh 1.32      # 自动改版本号+1 build、commit、push、等 CI、下载 ipa 到 分享/、建 Release
 ```
 
 - CI 跑 `.github/workflows/build.yml`（macos-15）。**push 偶发 GnuTLS 失败**：`git -c http.version=HTTP/1.1 push origin main`
@@ -104,7 +117,7 @@ SKIP_QUARK=1 ./release-ios.sh 1.31      # 自动改版本号+1 build、commit、
 - 出完包核对 ipa：`iCar.app` 与 `CarWidget.appex` 的 `CFBundleShortVersionString` / `CFBundleVersion` / `MinimumOSVersion=16.0`。
 - 需要推更新提示时（用户明确说才推）：
   ```bash
-  ./push-update.sh 1.30 53 "更新说明"     # 不传链接时默认网盘 https://pan.quark.cn/s/99af162ad542
+  ./push-update.sh 1.31 54 "更新说明"     # 不传链接时默认网盘 https://pan.quark.cn/s/99af162ad542
   # 只有用户明确说换链接才把新链接当第 3 个参数传入
   ```
   推完 purge jsDelivr；`raw.githubusercontent.com/.../main/update/version.json` 和 jsDelivr 两个源都验证。
@@ -114,7 +127,8 @@ SKIP_QUARK=1 ./release-ios.sh 1.31      # 自动改版本号+1 build、commit、
 ## 6. 已知限制 / 待办
 1. **App Group 不可用**（用户签名）：透明背景做不了（入口已删）；任何新的跨进程小组件字段都必须走 Keychain（`Store`）。
    以后如果换成带 App Group 的签名，App Group 文件/UserDefaults 兜底代码还在，但请真机确认。
-2. **等用户真机验证 v1.30**：小组件按钮二次确认开关是否生效（设置 → 操作与反馈）、三种背景色（重点看白色主题文字/图标对比）。
+2. **等用户真机验证 v1.30 / v1.31**：小组件按钮二次确认开关是否生效（设置 → 操作与反馈）、三种背景色（重点看白色主题文字/图标对比）；
+   v1.31 的「点击震动」「操作提示音」是否生效（真机 Taptic 与喇叭；静音键打开时提示音按设计不响）。
 3. 白色背景下如果车图/文字看不清，微调 `CarStatusEntryView` 里 `cText/cSub/cDim/cFaint/...` 调色板与车图阴影。
 4. 网页缩略图（车型选择）是 base64 内嵌 `MODEL_THUMBS`（避免 WKWebView 本地 HTTP 丢失）；改 `3D/thumbs` 后要重生成 app.js 内嵌图。
 5. 网页层 `iCar/WebUI` 是独立分支，不直接照搬安卓仓库。
