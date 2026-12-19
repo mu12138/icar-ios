@@ -1,6 +1,6 @@
 # 岁岁长安 · iOS 版（新会话从这里接手）
 
-> **先读 `HANDOFF.md`（2026-12-18，当前 1.31 / 54）**，再读本文件。
+> **先读 `HANDOFF.md`（2026-12-19，当前 1.32 / 55）**，再读本文件。
 > 更新历史在 `README.md`「更新记录」。本文件只留长期规则与文件地图。
 
 ## 一句话
@@ -17,13 +17,13 @@ iOS 原生 Swift 外壳（WKWebView + 本机 HTTP 服务）套安卓同款网页
 
 ## 当前版本
 
-`1.31 (54)`。改动必须升版本号，`project.yml` 四个字段一起改（`release-ios.sh <版本>` 会改）：
+`1.32 (55)`。改动必须升版本号，`project.yml` 四个字段一起改（`release-ios.sh <版本>` 会改）：
 `MARKETING_VERSION` / `CURRENT_PROJECT_VERSION` / `CFBundleShortVersionString` / `CFBundleVersion`（App 与 CarWidget 各一份）。
 最低系统固定 **iOS 16.0**（别上调；iOS 17+ API 必须 `if #available(iOS 17.0, *)`）。
 
 ## 发布（2026-12 用户改规）
 
-- 出包：`SKIP_QUARK=1 ./release-ios.sh 1.32`（升版本 → commit → push → Actions → 下载 ipa 到 `分享/` + GitHub Release）
+- 出包：`SKIP_QUARK=1 ./release-ios.sh 1.33`（升版本 → commit → push → Actions → 下载 ipa 到 `分享/` + GitHub Release）
   - **默认不传夸克**；只有用户明确说「传夸克」才手动 cp 过去。
   - push 偶发 GnuTLS 失败：`git -c http.version=HTTP/1.1 push origin main` 重试；脚本中途退出时手动 push + `gh run download` + `gh release create/upload`（资产名固定 `iCar-unsigned.ipa`）。
 - 更新提示（用户说才推）：`./push-update.sh <版本> <build> "说明"`；**下载链接不传默认网盘 `https://pan.quark.cn/s/99af162ad542`**，用户明确说换链接才传 URL。

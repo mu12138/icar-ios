@@ -444,11 +444,11 @@ final class NativeBridge: NSObject {
         }
     }
 
-    /// App Group 不可用时提示一次（小组件读不到 App 写的数据，多半是签名没带 App Group）
+    /// App Group 不可用时只记一次诊断日志，不弹 toast（当前签名一直不可用，跨进程已走 Keychain，提示只会打扰人）
     private func warnWidgetGroupOnce() {
         if warnedNoGroup { return }
         warnedNoGroup = true
-        toastJS("小组件共享不可用：当前签名没有 App Group")
+        DebugLog.shared.add("App Group 不可用（Keychain 通道已生效，不弹提示）")
     }
 
     /// 把车况快照写进 App Group 并通知小组件刷新；modelKey 记当前车系（小组件靠它取车模侧图）

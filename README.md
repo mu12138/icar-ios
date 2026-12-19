@@ -19,6 +19,10 @@ SwiftUI 写的车控 App，界面用 iOS 原生毛玻璃材质（`.ultraThinMate
 
 ## 更新记录
 
+### v1.32 (55)
+- **删掉「小组件共享不可用：当前签名没有 App Group」弹窗提示**：当前签名 App Group 一直不可用，跨进程数据已走 Keychain；
+  `NativeBridge.warnWidgetGroupOnce()` 不再 `toastJS`，只在 DebugLog 记一次「App Group 不可用（Keychain 通道已生效，不弹提示）」。
+
 ### v1.31 (54)
 - **新增「点击震动」和「操作提示音」开关**（设置 → 操作与反馈，默认都开）：
   - 点击震动（`icar.haptic`）：点按钮、快捷指令、设置行时轻震一下；指令成功 / 失败再给不同的触感
