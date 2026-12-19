@@ -18,11 +18,11 @@ iOS 客户端 = 原生 Swift 外壳（WKWebView）套安卓同款网页界面（
 | 当前版本 | **1.32 (55)**（`project.yml` 四个字段一起改，`release-ios.sh` 自动改） |
 | 最新 ipa | `/1000/AI/icar-mod/分享/岁岁长安-iOS原生-v1.32-unsigned.ipa` |
 | GitHub Release | `v1.32`（资产名固定 `iCar-unsigned.ipa`） |
-| 更新提示 `update/version.json` | 最新线上仍是 `code=53`、`version=1.30`（note=「小组件车模车漆颜色同步，新增小组件二次确认开关，小组件背景颜色可选」）；**v1.31 的更新提示还没推**，用户说推才推 |
+| 更新提示 `update/version.json` | `code=55`、`version=1.32`，note=「新增点击震动与操作提示音开关；去掉小组件共享不可用弹窗提示」（2026-12-19 已推） |
 | 更新提示下载链接 | **固定网盘** `https://pan.quark.cn/s/99af162ad542`（用户定规：没说换链接就是它，别改成 GitHub） |
 | 公告 notice | 保留原防倒卖公告（跳作者抖音） |
 | 构建上传 | **不再自动传夸克**（用户要求）；出包用 `SKIP_QUARK=1 ./release-ios.sh <版本>`；ipa 只进 `分享/` + GitHub Release |
-| 线上更新提示核验 | raw.githubusercontent 与 cdn.jsdelivr 两个源都返回 1.30/53 |
+| 线上更新提示核验 | raw.githubusercontent 与 cdn.jsdelivr 两个源都返回 1.32/55 |
 
 ## 3. 这轮做完的事（2026-12-17，v1.15 → v1.30 的小组件线）
 
