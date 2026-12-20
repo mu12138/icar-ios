@@ -23,7 +23,7 @@ struct CarStatusEntry: TimelineEntry {
 
 private func carStatusPlaceholderEntry() -> CarStatusEntry {
     var s = CarGroup.Snapshot()
-    s.carName = "岁岁长安"
+    s.carName = "岁长安"
     s.locked = true
     s.online = true
     s.time = "12:30"
@@ -388,11 +388,31 @@ struct CarStatusEntryView: View {
     }
 
     private func slotLabel(_ c: CarCommandOption) -> some View {
-        Image(systemName: iconName(c))
-            .font(.system(size: 20, weight: .medium))
-            .foregroundColor(cText)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .contentShape(Rectangle())
+        VStack(spacing: 3) {
+            Image(systemName: iconName(c))
+                .font(.system(size: 17, weight: .semibold))
+            Text(CarCommand.label(c.rawValue))
+                .font(.system(size: 10, weight: .semibold))
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+        }
+        .foregroundColor(slotTint(c))
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(slotTint(c).opacity(isWhite ? 0.12 : 0.18),
+                    in: RoundedRectangle(cornerRadius: 10))
+        .contentShape(Rectangle())
+    }
+
+    /// 每个按钮自己的颜色：解锁橙、锁车绿、空调蓝、启动红
+    private func slotTint(_ c: CarCommandOption) -> Color {
+        switch c {
+        case .unlock, .openWindow:      return Color(hex: "#FF9E3D")
+        case .lock, .closeWindow:       return Color(hex: "#34C759")
+        case .acOn, .acOff:             return Color(hex: "#3DA9FC")
+        case .engineOn, .engineOff:     return Color(hex: "#FF5A5A")
+        case .findCar, .flashLight:     return Color(hex: "#C9A2FF")
+        default:                        return cText
+        }
     }
 
     private func iconName(_ c: CarCommandOption) -> String {
@@ -479,11 +499,23 @@ struct CarQuickEntryView: View {
             Image(systemName: icon(c)).font(.system(size: 13, weight: .semibold))
             Text(CarCommand.label(c.rawValue)).font(.system(size: 12, weight: .semibold))
         }
-        .foregroundColor(cText)
+        .foregroundColor(quickTint(c))
         .frame(maxWidth: .infinity)
         .padding(.vertical, 8)
-        .background(cButton, in: RoundedRectangle(cornerRadius: 10))
+        .background(quickTint(c).opacity(isWhite ? 0.12 : 0.18),
+                    in: RoundedRectangle(cornerRadius: 10))
         .contentShape(Rectangle())
+    }
+
+    private func quickTint(_ c: CarCommandOption) -> Color {
+        switch c {
+        case .unlock, .openWindow:  return Color(hex: "#FF9E3D")
+        case .lock, .closeWindow:   return Color(hex: "#34C759")
+        case .acOn, .acOff:         return Color(hex: "#3DA9FC")
+        case .engineOn, .engineOff: return Color(hex: "#FF5A5A")
+        case .findCar, .flashLight: return Color(hex: "#C9A2FF")
+        default:                    return cText
+        }
     }
 
     private func icon(_ c: CarCommandOption) -> String {
@@ -545,4 +577,4 @@ struct CarWidgetBundle: WidgetBundle {
         CarStatusWidget()
         CarQuickWidget()
     }
-}
+} 
